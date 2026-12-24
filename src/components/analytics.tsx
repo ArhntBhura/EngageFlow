@@ -60,6 +60,7 @@ function Chart({
             {grid}
             {keys.map((k, i) => (
               <Area
+                isAnimationActive={false}
                 type="monotone"
                 dataKey={k}
                 key={k}

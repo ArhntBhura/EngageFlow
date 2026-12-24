@@ -1,3 +1,4 @@
+import { preferences } from "./model";
 import { z } from "zod";
 import { saveJourney, enroll } from "./journeys";
 import { launch, transition, simulate } from "./execution";
@@ -7,6 +8,20 @@ import type { Store } from "./model";
 import { preference } from "./customers";
 export function apply(db: Store, type: string, input: unknown) {
   switch (type) {
+    case "settings": {
+      const s = preferences.parse(input);
+      new Intl.DateTimeFormat("en", { timeZone: s.zone });
+      if (
+        !s.control ||
+        s.control === 100 ||
+        s.thresholds.some((list) =>
+          list.some((v, i) => i > 0 && v <= list[i - 1]),
+        )
+      )
+        throw Error("Review allocation or RFM thresholds");
+      db.settings = s;
+      return;
+    }
     case "insight": {
       const { title, status } = z
         .object({
