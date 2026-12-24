@@ -1,4 +1,5 @@
 "use client";
+import { Clock, Execution } from "./clock";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,6 +45,7 @@ export function Campaigns({ id }: { id?: string }) {
             {c.channel} · {c.objective} · {when(c.start, true)}
           </p>
           <Message d={c} channel={c.channel} body={c.a} />
+          <Execution c={c} />
         </Panel>
       </>
     ) : (
@@ -55,6 +57,7 @@ export function Campaigns({ id }: { id?: string }) {
         <h1>Campaigns</h1>
         <Create />
       </div>
+      <Clock />
       <Panel>
         <Table
           items={db.campaigns}
@@ -436,7 +439,24 @@ export function Builder({ initial }: { initial?: Draft }) {
         {step < 5 ? (
           <Button onClick={() => go(step + 1)}>Next</Button>
         ) : (
-          <Button onClick={store}>Confirm draft</Button>
+          <>
+            <Button variant="outline" onClick={store}>
+              Confirm draft
+            </Button>
+            <Button
+              onClick={async () => {
+                if (
+                  confirm(
+                    "Approve and run this simulated campaign? No real messages will be sent.",
+                  ) &&
+                  (await save("launch", d, "Simulation approved"))
+                )
+                  router.push("/dashboard/campaigns/" + d.id);
+              }}
+            >
+              {d.start > db.now ? "Approve and schedule" : "Run simulation"}
+            </Button>
+          </>
         )}
       </div>
     </>
