@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { channels, type Settings as Options } from "@/lib/model";
 import { tones, languages } from "@/lib/templates";
@@ -8,6 +9,7 @@ import { Panel, Action, Select } from "./ui/common";
 import { Button } from "./ui/button";
 import { Clock } from "./clock";
 export function Settings() {
+  const router = useRouter();
   const { db, role, save, demo, groq, api, notify } = useWorkspace(),
     [s, set] = useState(db.settings),
     [list, choices] = useState<{ workspace: string; name: string }[]>([]);
@@ -80,7 +82,7 @@ export function Settings() {
                 onClick={async () => {
                   await auth().auth.signOut();
                   sessionStorage.removeItem("workspace");
-                  location.assign("/login");
+                  router.push("/login");
                 }}
               >
                 Sign out
@@ -225,7 +227,7 @@ export function Settings() {
               ) &&
               (await save("reset"))
             )
-              location.assign("/demo");
+              router.push("/demo");
           }}
         >
           Reset demo workspace

@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
@@ -12,6 +13,7 @@ export function Login({
   signup?: boolean;
   enabled: boolean;
 }) {
+  const router = useRouter();
   const [message, show] = useState(""),
     {
       register,
@@ -38,7 +40,7 @@ export function Login({
                 );
               sessionStorage.removeItem("demo");
               sessionStorage.removeItem("workspace");
-              location.assign("/dashboard");
+              router.push("/dashboard");
             } catch (e) {
               show(e instanceof Error ? e.message : "Authentication failed");
             }

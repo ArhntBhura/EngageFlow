@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   AreaChart,
@@ -124,16 +124,12 @@ export default function Analytics({ full = false }: { full?: boolean }) {
       ? fromZonedTime(start, s.zone).getTime()
       : to - (parseInt(range.split(" ")[1]) || 1) * day,
     valid = from < to && to - from <= 366 * day;
-  const results = useMemo(
-    () =>
-      valid
-        ? [
-            report(db, people, { from, to, ...filters }),
-            report(db, people, { from: 2 * from - to, to: from, ...filters }),
-          ]
-        : null,
-    [db, people, valid, from, to, filters],
-  );
+  const results = valid
+    ? [
+        report(db, people, { from, to, ...filters }),
+        report(db, people, { from: 2 * from - to, to: from, ...filters }),
+      ]
+    : null;
   const heading = (
     <div className="row between">
       <h1>{full ? "Analytics" : "Overview"}</h1>
