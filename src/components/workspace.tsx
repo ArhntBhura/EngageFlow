@@ -1,4 +1,5 @@
 "use client";
+import { Experiments } from "./experiments";
 import dynamic from "next/dynamic";
 const Journeys = dynamic(() => import("./journeys"), { ssr: false });
 import { Copilot } from "./copilot";
@@ -173,6 +174,8 @@ export function Workspace({
             <Copilot />
           ) : page === "automations" ? (
             <Journeys id={id} />
+          ) : page === "experiments" ? (
+            <Experiments id={id} />
           ) : page === "segments" ? (
             <Segments id={id} />
           ) : page === "customers" ? (
