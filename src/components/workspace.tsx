@@ -1,4 +1,5 @@
 "use client";
+import { Settings } from "./settings";
 import { Insights } from "./insights";
 import { Experiments } from "./experiments";
 import dynamic from "next/dynamic";
@@ -183,6 +184,8 @@ export function Workspace({
             <Experiments id={id} />
           ) : page === "insights" ? (
             <Insights />
+          ) : page === "settings" ? (
+            <Settings />
           ) : page === "segments" ? (
             <Segments id={id} />
           ) : page === "customers" ? (

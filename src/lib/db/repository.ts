@@ -138,16 +138,14 @@ async function writeRows(
       await tx
         .delete(schema.variants)
         .where(eq(schema.variants.campaign, c.id));
-      await tx
-        .insert(schema.variants)
-        .values(
-          (c.experiment ? ["A", "B"] : ["A"]).map((arm) => ({
-            workspace: state.workspace,
-            campaign: c.id,
-            arm,
-            body: arm === "A" ? c.a : c.b,
-          })),
-        );
+      await tx.insert(schema.variants).values(
+        (c.experiment ? ["A", "B"] : ["A"]).map((arm) => ({
+          workspace: state.workspace,
+          campaign: c.id,
+          arm,
+          body: arm === "A" ? c.a : c.b,
+        })),
+      );
       if (c.experiment)
         await tx
           .insert(schema.experiments)
@@ -188,14 +186,12 @@ async function writeRows(
   if (key === "workflows")
     for (const row of rows) {
       const w = state.workflows.find((x) => x.id === row.id)!;
-      await tx
-        .insert(schema.versions)
-        .values({
-          workspace: state.workspace,
-          workflow: w.id,
-          version: w.versions.length,
-          nodes: w.versions.at(-1),
-        });
+      await tx.insert(schema.versions).values({
+        workspace: state.workspace,
+        workflow: w.id,
+        version: w.versions.length,
+        nodes: w.versions.at(-1),
+      });
     }
 }
 export async function initialize(
@@ -209,13 +205,11 @@ export async function initialize(
       .insert(schema.profiles)
       .values({ id: user, email })
       .onConflictDoNothing();
-    await tx
-      .insert(schema.workspaces)
-      .values({
-        id: state.workspace,
-        name: state.settings.name,
-        data: meta(state),
-      });
+    await tx.insert(schema.workspaces).values({
+      id: state.workspace,
+      name: state.settings.name,
+      data: meta(state),
+    });
     await tx
       .insert(schema.members)
       .values({ workspace: state.workspace, user, role: "OWNER" });

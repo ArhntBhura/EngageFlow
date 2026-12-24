@@ -1,3 +1,4 @@
+import { config } from "@/lib/config";
 import { Workspace } from "@/components/workspace";
 export default async function Page({
   params,
@@ -8,7 +9,7 @@ export default async function Page({
     <Workspace
       path={(await params).path ?? []}
       postgres={process.env.DATA_MODE === "postgres"}
-      seed={Number(process.env.SIMULATION_SEED ?? 42)}
+      seed={config().SIMULATION_SEED}
     />
   );
 }
