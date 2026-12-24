@@ -1,4 +1,6 @@
 "use client";
+import { Templates } from "./templates";
+import { Campaigns } from "./campaigns";
 import { Segments } from "./segments";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
