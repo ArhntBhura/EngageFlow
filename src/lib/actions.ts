@@ -1,3 +1,4 @@
+import { saveJourney, enroll } from "./journeys";
 import { launch, transition, simulate } from "./execution";
 import { saveDraft, saveTemplate } from "./templates";
 import { saveSegment } from "./segments";
@@ -5,6 +6,11 @@ import type { Store } from "./model";
 import { preference } from "./customers";
 export function apply(db: Store, type: string, input: unknown) {
   switch (type) {
+    case "workflow":
+      return saveJourney(db, input);
+    case "enroll":
+      enroll(db, input);
+      return simulate(db, {});
     case "launch":
       return launch(db, input);
     case "transition":

@@ -25,7 +25,7 @@ export function Stats({ stats }: { stats: Stat[] }) {
         const path = data
           .map(
             (v, j) =>
-              `${(100 * j) / (data.length - 1 || 1)},${34 - (v - min) * 30}`,
+              `${(100 * j) / (data.length - 1 || 1)},${34 - ((v - min) * 30) / range}`,
           )
           .join(" ");
         return (

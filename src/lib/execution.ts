@@ -1,13 +1,12 @@
+import { simulation, enqueue } from "./messaging";
+import { stepJourney } from "./journeys";
 import { z } from "zod";
 import {
   id,
   type Store,
   type Draft,
   type Job,
-  type Event,
-  type Channel,
   type Arm,
-  type Recipient,
   hash,
   find,
   hour,
@@ -26,16 +25,6 @@ export function assign(d: Draft, customer: string): Arm {
       : p < d.control + d.split
         ? "A"
         : "B";
-}
-export function enqueue(
-  db: Store,
-  job: Pick<
-    Job,
-    "customer" | "due" | "key" | "workflow" | "campaign" | "node" | "enrollment"
-  >,
-) {
-  if (!db.jobs.some((j) => j.key === job.key))
-    db.jobs.push({ ...job, id: uid(), status: "Pending", attempts: 0 });
 }
 export function launch(db: Store, input: unknown) {
   saveDraft(db, input);
@@ -92,49 +81,6 @@ export function transition(db: Store, input: unknown) {
       .forEach((r) => (r.reason = "Cancelled"));
   }
 }
-interface MessagingAdapter {
-  send(
-    db: Store,
-    recipient: Recipient,
-    channel: Channel,
-    body: string,
-  ): { delivered: boolean; clicked: boolean };
-}
-export const simulation: MessagingAdapter = {
-  send(db, r, channel, body) {
-    const s = db.settings,
-      base = { customer: r.customer, campaign: r.campaign, at: db.now },
-      roll = (k: string, v: number) =>
-        hash(db.seed + r.campaign + r.customer + k) * 100 < v,
-      record = (kind: Event["kind"]) =>
-        db.events.push({ ...base, id: uid(), kind });
-    r.message = body;
-    r.cost = s.cost[channel];
-    record("Sent");
-    const delivered = roll("delivery", s.delivery);
-    if (!delivered) {
-      record("Failed");
-      return { delivered, clicked: false };
-    }
-    record("Delivered");
-    const read = roll("read", s.read),
-      clicked = read && roll("click", s.click);
-    if (read) record("Read");
-    if (clicked) record("Clicked");
-    if (read && roll("unsubscribe", s.unsubscribe)) {
-      record("Unsubscribed");
-      db.consents.unshift({
-        ...base,
-        id: uid(),
-        channel,
-        allowed: false,
-        source: "Unsubscribe",
-      });
-    }
-    if (read) find(db.customers, r.customer).active = db.now;
-    return { delivered, clicked };
-  },
-};
 function dispatch(db: Store, j: Job, p: Profile) {
   const c = find(db.campaigns, j.campaign!),
     r = db.recipients.find((r) => r.campaign === c.id && r.customer === p.id);
@@ -211,8 +157,9 @@ export function processDue(db: Store, limit = 50, maxAttempts = 3) {
       (j) =>
         j.status === "Pending" &&
         j.due <= db.now &&
-        j.campaign &&
-        ready.has(j.campaign),
+        ((j.workflow &&
+          db.workflows.some((w) => w.id === j.workflow && w.active)) ||
+          (j.campaign && ready.has(j.campaign))),
     )
     .sort((a, b) => a.due - b.due)
     .slice(0, limit);
@@ -230,7 +177,8 @@ export function processDue(db: Store, limit = 50, maxAttempts = 3) {
     try {
       const p = people.get(j.customer);
       if (!p) throw Error("Customer unavailable");
-      dispatch(db, j, p);
+      if (j.workflow) stepJourney(db, j, p);
+      else dispatch(db, j, p);
       j.completed = db.now;
       j.status = "Done";
     } catch (e) {

@@ -1,3 +1,4 @@
+import { presets } from "./journeys";
 import {
   type Store,
   type Campaign,
@@ -336,5 +337,6 @@ export function seed(seed = 42): Store {
       }
     }
   }
+  db.workflows = presets(db, id);
   return db;
 }
