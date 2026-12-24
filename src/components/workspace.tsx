@@ -149,7 +149,11 @@ export function Workspace({
         }
       >
         <div key={pathname} className="stack">
-          {page === "segments" ? (
+          {page === "campaigns" ? (
+            <Campaigns id={id} />
+          ) : page === "templates" ? (
+            <Templates />
+          ) : page === "segments" ? (
             <Segments id={id} />
           ) : page === "customers" ? (
             <Customers id={id} />
