@@ -1,4 +1,5 @@
 "use client";
+import { Segments } from "./segments";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -146,7 +147,9 @@ export function Workspace({
         }
       >
         <div key={pathname} className="stack">
-          {page === "customers" ? (
+          {page === "segments" ? (
+            <Segments id={id} />
+          ) : page === "customers" ? (
             <Customers id={id} />
           ) : (
             <Action to="/dashboard/customers">Browse customers</Action>

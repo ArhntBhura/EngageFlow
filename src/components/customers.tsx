@@ -1,4 +1,5 @@
 "use client";
+import { matches } from "@/lib/segments";
 import Link from "next/link";
 import { useState } from "react";
 import { categories, strategies, type Profile } from "@/lib/customers";
@@ -194,6 +195,12 @@ function Customer({ c }: { c: Profile }) {
           </div>
         </Panel>
       </div>
+      <Panel title="Segments">
+        {db.segments
+          .filter((s) => matches(c, s.rule, db))
+          .map((s) => s.name)
+          .join(" · ") || "No memberships"}
+      </Panel>
       <Panel title="Order history">
         <Table
           items={c.orders}
