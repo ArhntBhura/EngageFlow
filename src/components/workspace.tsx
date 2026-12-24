@@ -1,0 +1,166 @@
+"use client";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { local, persist } from "@/lib/storage";
+import { apply } from "@/lib/actions";
+import { profiles } from "@/lib/customers";
+import { type Store, money, date } from "@/lib/model";
+import { Context } from "./context";
+import { Shell, nav } from "./shell";
+import { Customers } from "./customers";
+import { Action } from "./ui/common";
+async function request(url: string, body?: unknown) {
+  const token = (await auth().auth.getSession()).data.session?.access_token;
+  if (!token) throw Error("Sign in to open your workspace");
+  const res = await fetch("/api/" + url, {
+    method: body ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-type": "application/json",
+      "X-Workspace": sessionStorage.getItem("workspace") ?? "",
+    },
+    body: JSON.stringify(body),
+  });
+  const result = await res.json();
+  if (!res.ok) throw Error(result.error);
+  return result;
+}
+export function Workspace({
+  path,
+  postgres,
+  seed,
+}: {
+  path: string[];
+  postgres: boolean;
+  seed: number;
+}) {
+  const [db, update] = useState<Store>(),
+    [demo, setDemo] = useState(true),
+    [role, setRole] = useState("OWNER"),
+    [error, fail] = useState(""),
+    [toast, msg] = useState(""),
+    busy = useRef(false),
+    timer = useRef<number>(0),
+    pathname = usePathname();
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (new URLSearchParams(location.search).has("demo"))
+        sessionStorage.setItem("demo", "1");
+      const browser = !postgres || !!sessionStorage.getItem("demo");
+      const result = browser
+        ? { db: await local(seed), role: "OWNER" }
+        : await request("workspace");
+      if (active) {
+        setDemo(browser);
+        setRole(result.role);
+        update(result.db);
+      }
+    }
+    load().catch((e) => fail(e.message));
+    return () => {
+      active = false;
+    };
+  }, [postgres, seed, pathname]);
+  const people = useMemo(() => (db ? profiles(db) : []), [db]);
+  if (error)
+    return (
+      <div className="panel stack m-8">
+        <p>{error}</p>
+        <Action to="/login">Sign in</Action>
+        <a href="/demo">Try Live Demo</a>
+      </div>
+    );
+  if (!db)
+    return (
+      <div className="stack m-10 animate-pulse">
+        <h2>Opening workspace…</h2>
+        <div className="h-36 bg-slate-200 rounded-xl" />
+        <div className="h-96 bg-slate-100" />
+      </div>
+    );
+  function notify(s: string) {
+    msg(s);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => msg(""), 4000);
+  }
+  const save = async (type: string, input?: unknown, message = "Saved") => {
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      if (demo) {
+        const next =
+          type === "reset"
+            ? (await import("@/lib/seed")).seed(seed)
+            : structuredClone(db);
+        if (type !== "reset") apply(next, type, input);
+        next.revision = db.revision + 1;
+        await persist(next);
+        update(next);
+      } else
+        update(
+          (await request("workspace", { type, input, revision: db.revision }))
+            .db,
+        );
+      notify(message);
+      return true;
+    } catch (e) {
+      notify(e instanceof Error ? e.message.slice(0, 300) : "Unable to save");
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  };
+  const [page = "", id] = path,
+    when = (at?: number, t = false) => date(at, db.settings.zone, t),
+    cash = (v: number) => money(v, db.settings.currency);
+  const links: [string, string][] = [
+    ...nav.map(([, n, p]): [string, string] => [n, "/dashboard/" + p]),
+    ...db.campaigns.map(
+      (c) => [c.name, "/dashboard/campaigns/" + c.id] as [string, string],
+    ),
+    ...people.map(
+      (c) =>
+        [c.name + " · " + c.email, "/dashboard/customers/" + c.id] as [
+          string,
+          string,
+        ],
+    ),
+  ];
+  return (
+    <Context.Provider
+      value={{ db, people, role, demo, api: request, notify, save, cash, when }}
+    >
+      <Shell
+        name={db.settings.name}
+        path={page}
+        profile={demo ? "Demo user" : role}
+        links={links}
+        notice={
+          <>
+            {db.jobs.filter((j) => j.status === "Pending").length} pending jobs
+            · {db.jobs.filter((j) => j.status === "Failed").length} failed
+            <p>Simulation clock: {when(db.now, true)}</p>
+          </>
+        }
+      >
+        <div key={pathname} className="stack">
+          {page === "customers" ? (
+            <Customers id={id} />
+          ) : (
+            <Action to="/dashboard/customers">Browse customers</Action>
+          )}
+        </div>
+      </Shell>
+      {toast && (
+        <div
+          role="status"
+          className="fixed z-50 bottom-6 right-6 bg-slate-900 text-white p-4 rounded-xl max-w-[90vw]"
+        >
+          {toast}
+        </div>
+      )}
+    </Context.Provider>
+  );
+}
