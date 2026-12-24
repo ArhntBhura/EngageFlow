@@ -1,4 +1,5 @@
 "use client";
+import { Insights } from "./insights";
 import { Experiments } from "./experiments";
 import dynamic from "next/dynamic";
 const Analytics = dynamic(() => import("./analytics"), {
@@ -180,6 +181,8 @@ export function Workspace({
             <Journeys id={id} />
           ) : page === "experiments" ? (
             <Experiments id={id} />
+          ) : page === "insights" ? (
+            <Insights />
           ) : page === "segments" ? (
             <Segments id={id} />
           ) : page === "customers" ? (

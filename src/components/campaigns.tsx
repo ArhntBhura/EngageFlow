@@ -102,6 +102,9 @@ export function Builder({ initial }: { initial?: Draft }) {
         stage = params.get("stage");
       return {
         ...draft(s, uid()),
+        hypothesis:
+          params.get("hypothesis") ??
+          "A personalized reminder increases purchases.",
         objective: seg || stage ? "Customer retention" : "Cart recovery",
         segment: seg?.id ?? "",
         rule:

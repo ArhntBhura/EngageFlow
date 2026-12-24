@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { saveJourney, enroll } from "./journeys";
 import { launch, transition, simulate } from "./execution";
 import { saveDraft, saveTemplate } from "./templates";
@@ -6,6 +7,16 @@ import type { Store } from "./model";
 import { preference } from "./customers";
 export function apply(db: Store, type: string, input: unknown) {
   switch (type) {
+    case "insight": {
+      const { title, status } = z
+        .object({
+          title: z.string().regex(/^[a-zA-Z ]{1,80}$/),
+          status: z.enum(["Saved", "Dismissed", "Investigated", "Open"]),
+        })
+        .parse(input);
+      db.insights[title] = status;
+      return;
+    }
     case "workflow":
       return saveJourney(db, input);
     case "enroll":
