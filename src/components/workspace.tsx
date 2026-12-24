@@ -1,6 +1,10 @@
 "use client";
 import { Experiments } from "./experiments";
 import dynamic from "next/dynamic";
+const Analytics = dynamic(() => import("./analytics"), {
+  ssr: false,
+  loading: () => <div className="h-72 bg-slate-100 animate-pulse rounded-xl" />,
+});
 const Journeys = dynamic(() => import("./journeys"), { ssr: false });
 import { Copilot } from "./copilot";
 import { Templates } from "./templates";
@@ -181,7 +185,7 @@ export function Workspace({
           ) : page === "customers" ? (
             <Customers id={id} />
           ) : (
-            <Action to="/dashboard/customers">Browse customers</Action>
+            <Analytics full={page === "analytics"} />
           )}
         </div>
       </Shell>
