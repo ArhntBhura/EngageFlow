@@ -11,9 +11,8 @@ import {
   uid,
   channels,
   fields,
-  operators,
 } from "@/lib/model";
-import { audience, matches } from "@/lib/segments";
+import { allowed, audience, matches } from "@/lib/segments";
 import { useWorkspace } from "./context";
 import { Panel, Action, Table } from "./ui/common";
 import { Button } from "./ui/button";
@@ -24,9 +23,14 @@ export function Rules({ rule, set }: { rule: Rule; set: (r: Rule) => void }) {
         <select
           aria-label="Field"
           value={rule.field}
-          onChange={(e) =>
-            set({ ...rule, field: e.target.value as typeof rule.field })
-          }
+          onChange={(e) => {
+            const field = e.target.value as typeof rule.field;
+            set({
+              ...rule,
+              field,
+              op: allowed(field).includes(rule.op) ? rule.op : "Equals",
+            });
+          }}
         >
           {fields.map((x) => (
             <option key={x}>{x}</option>
@@ -39,7 +43,7 @@ export function Rules({ rule, set }: { rule: Rule; set: (r: Rule) => void }) {
             set({ ...rule, op: e.target.value as typeof rule.op })
           }
         >
-          {operators.map((x) => (
+          {allowed(rule.field).map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>

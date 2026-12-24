@@ -43,9 +43,7 @@ export function render(
       String(c?.count ?? 0),
       date(c?.last, s.zone),
       s.name,
-      discount && d
-        ? date(Math.max(db.now, d.start) + d.window * day, s.zone)
-        : "—",
+      discount && d ? date((d.start || db.now) + d.window * day, s.zone) : "—",
     ];
   return body.replace(
     /{{(\w+)}}/g,
@@ -66,7 +64,8 @@ export function saveDraft(db: Store, input: unknown) {
   quiet(db.now, d.zone, d.quiet, d.wake);
   if (d.segment) find(db.segments, d.segment);
   d.exclude.forEach((id) => find(db.segments, id));
-  if (!validBody(d.a + d.b + d.cta)) throw Error("Check template variables");
+  if (![d.a, d.b, d.cta].every(validBody))
+    throw Error("Check template variables");
   if (d.discount > s.discount)
     throw Error(`Maximum discount is ${s.discount}%`);
   if (

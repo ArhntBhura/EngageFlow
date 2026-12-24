@@ -1,4 +1,5 @@
 import {
+  operators,
   type Rule,
   type Store,
   type Draft,
@@ -78,21 +79,57 @@ export function matches(c: Profile, r: Rule, db: Store): boolean {
       return n <= db.now && n >= db.now - Number(v) * day;
   }
 }
+const dates = [
+  "Abandoned cart date",
+  "Last purchase date",
+  "Last campaign interaction",
+];
+const numeric = [
+  "Total orders",
+  "Lifetime spending",
+  "Average order value",
+  "Days since last purchase",
+  "Cart value",
+  "Purchase frequency",
+];
+export function allowed(field: string) {
+  return operators.filter((op) => {
+    if (["Equals", "Not equals", "Is empty", "Is not empty"].includes(op))
+      return true;
+    if (dates.includes(field))
+      return ["Before", "After", "Within last N days"].includes(op);
+    if (["In", "Not in"].includes(op)) return true;
+    return numeric.includes(field) ? op.includes("than") : op === "Contains";
+  });
+}
 export function validate(r: Rule, depth = 0) {
   if (depth > 5) throw Error("Use at most five nested groups");
   if ("rules" in r) {
     r.rules.forEach((x) => validate(x, depth + 1));
     return;
   }
-  if (!r.op.includes("empty") && !r.value.trim())
-    throw Error("Enter a value for " + r.field);
+  if (!allowed(r.field).includes(r.op))
+    throw Error(`Choose a valid comparison for ${r.field}`);
+  if (r.op.includes("empty")) return;
+  if (!r.value.trim()) throw Error("Enter a value for " + r.field);
+  if (r.op === "Within last N days") {
+    if (!Number.isInteger(Number(r.value)) || Number(r.value) < 1)
+      throw Error("Enter a positive number of days");
+    return;
+  }
   if (
-    (r.op === "Within last N days" || r.op.includes("than")) &&
-    !Number.isFinite(Number(r.value))
+    dates.includes(r.field) &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(r.value) ||
+      !Number.isFinite(Date.parse(r.value)))
+  )
+    throw Error("Use a date like 2026-05-01");
+  if (
+    numeric.includes(r.field) &&
+    (r.op.toLowerCase().endsWith("in") ? r.value.split(",") : [r.value]).some(
+      (v) => !v.trim() || !Number.isFinite(Number(v)),
+    )
   )
     throw Error("Expected a number");
-  if (["Before", "After"].includes(r.op) && !Date.parse(r.value))
-    throw Error("Use a date like 2026-05-01");
 }
 export function saveSegment(db: Store, input: unknown) {
   const s = segment.parse(input);

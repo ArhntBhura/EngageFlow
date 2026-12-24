@@ -40,11 +40,11 @@ async function request(url: string, body?: unknown) {
   return result;
 }
 export function Workspace({
-  path,
+  children,
   postgres,
   seed,
 }: {
-  path: string[];
+  children: React.ReactNode;
   postgres: boolean;
   seed: number;
 }) {
@@ -77,7 +77,7 @@ export function Workspace({
     return () => {
       active = false;
     };
-  }, [postgres, seed, pathname]);
+  }, [postgres, seed]);
   const people = useMemo(() => (db ? profiles(db) : []), [db]);
   if (error)
     return (
@@ -127,7 +127,7 @@ export function Workspace({
       busy.current = false;
     }
   };
-  const [page = "", id] = path,
+  const page = pathname.split("/")[2] ?? "",
     when = (at?: number, t = false) => date(at, db.settings.zone, t),
     cash = (v: number) => money(v, db.settings.currency);
   const links: [string, string][] = [
@@ -172,27 +172,7 @@ export function Workspace({
         }
       >
         <div key={pathname} className="stack">
-          {page === "campaigns" ? (
-            <Campaigns id={id} />
-          ) : page === "templates" ? (
-            <Templates />
-          ) : page === "copilot" ? (
-            <Copilot />
-          ) : page === "automations" ? (
-            <Journeys id={id} />
-          ) : page === "experiments" ? (
-            <Experiments id={id} />
-          ) : page === "insights" ? (
-            <Insights />
-          ) : page === "settings" ? (
-            <Settings />
-          ) : page === "segments" ? (
-            <Segments id={id} />
-          ) : page === "customers" ? (
-            <Customers id={id} />
-          ) : (
-            <Analytics full={page === "analytics"} />
-          )}
+          {children}
         </div>
       </Shell>
       {toast && (
@@ -205,4 +185,29 @@ export function Workspace({
       )}
     </Context.Provider>
   );
+}
+
+export function WorkspacePage({ page, id }: { page: string; id?: string }) {
+  switch (page) {
+    case "customers":
+      return <Customers id={id} />;
+    case "segments":
+      return <Segments id={id} />;
+    case "campaigns":
+      return <Campaigns id={id} />;
+    case "copilot":
+      return <Copilot />;
+    case "automations":
+      return <Journeys id={id} />;
+    case "templates":
+      return <Templates />;
+    case "experiments":
+      return <Experiments id={id} />;
+    case "insights":
+      return <Insights />;
+    case "settings":
+      return <Settings />;
+    default:
+      return <Analytics full={page === "analytics"} />;
+  }
 }

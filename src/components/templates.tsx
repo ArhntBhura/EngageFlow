@@ -73,7 +73,11 @@ export function Body({
     <div>
       <label>
         {title}
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} />
+        <textarea
+          aria-label={title}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
       </label>
       {!validBody(value) && <p className="text-red-700">Invalid variable</p>}
       <div className="row mt-2">

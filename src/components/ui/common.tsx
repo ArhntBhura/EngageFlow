@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Search, ChevronLeft, ChevronRight, ArrowUpDown } from "lucide-react";
 import { Button } from "./button";
 export function Logo() {
@@ -91,10 +91,15 @@ export function Table<T>({
   search?: (t: T) => string;
   size?: number;
 }) {
-  const [q, set] = useState(""),
+  const [query, set] = useState(""),
+    [q, searchFor] = useState(""),
     [page, go] = useState(0),
     [sort, order] = useState(""),
     [desc, reverse] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => searchFor(query), 160);
+    return () => clearTimeout(timer);
+  }, [query]);
   const rows = items.filter(
     (t) => !q || search?.(t).toLowerCase().includes(q.toLowerCase()),
   );
@@ -116,7 +121,7 @@ export function Table<T>({
           <input
             aria-label="Search table"
             placeholder="Search…"
-            value={q}
+            value={query}
             onChange={(e) => {
               set(e.target.value);
               go(0);

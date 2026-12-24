@@ -97,7 +97,10 @@ function dispatch(db: Store, j: Job, p: Profile) {
         : db.now >= r.at + c.window * day
           ? "Window closed"
           : "");
-  if (r.reason === "Window closed") return;
+  if (db.now >= r.at + c.window * day) {
+    r.reason = "Window closed";
+    return;
+  }
   const { clicked, delivered } =
     r.arm === "Control" || r.reason
       ? { clicked: false, delivered: false }

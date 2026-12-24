@@ -48,24 +48,16 @@ function classify(orders: Store["orders"], s: Settings, now: number) {
   const [r, f, m] = [days ?? Infinity, frequency, monetary / 100].map(
     (v, i) => 1 + s.thresholds[i].filter((t) => (i ? v >= t : v <= t)).length,
   );
-  const rank =
-    days === null
-      ? 8
-      : r === 1
-        ? 7
-        : r <= 2
-          ? f >= 3
-            ? 5
-            : 6
-          : r >= 4 && f >= 4 && m >= 4
-            ? 0
-            : f >= 4
-              ? 1
-              : f >= 3
-                ? 2
-                : r === 5
-                  ? 3
-                  : 4;
+  function lifecycle() {
+    if (days === null) return 8;
+    if (r === 1) return 7;
+    if (r === 2) return f >= 3 ? 5 : 6;
+    if (r >= 4 && f >= 4 && m >= 4) return 0;
+    if (f >= 4) return 1;
+    if (f >= 3) return 2;
+    return r === 5 ? 3 : 4;
+  }
+  const rank = lifecycle();
   return {
     days,
     frequency,

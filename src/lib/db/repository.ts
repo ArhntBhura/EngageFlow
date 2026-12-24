@@ -225,7 +225,15 @@ export function workspace(
 ) {
   return db.transaction(async (tx) => {
     const state = await load(tx, workspace);
-    if (!command) return state;
+    if (!command) {
+      if (!actor) throw Error("Permission denied");
+      const [member] = await tx
+        .select()
+        .from(schema.members)
+        .where(sql`workspace=${workspace} and "user"=${actor}`);
+      if (!member) throw Error("Permission denied");
+      return state;
+    }
     const { type, input, revision } = command;
     if (actor) {
       const [member] = await tx

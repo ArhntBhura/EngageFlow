@@ -26,7 +26,7 @@ export function experiment(
   filter?: (r: Recipient) => boolean,
 ) {
   const assigned = (index.recipients.get(c.id) ?? []).filter(
-      (r) => r.at <= db.now && r.reason !== "Cancelled",
+      (r) => r.at <= db.now,
     ),
     rows = assigned.filter((r) => !filter || filter(r)),
     treated = assigned.filter((r) => r.arm !== "Control").length;

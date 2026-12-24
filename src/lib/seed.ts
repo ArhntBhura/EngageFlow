@@ -337,6 +337,23 @@ export function seed(seed = 42): Store {
       }
     }
   }
+  // Associate opt-outs with the most recent delivered campaign on that channel.
+  const channelsById = new Map(db.campaigns.map((c) => [c.id, c.channel]));
+  const deliveries = new Map<string, typeof db.events>();
+  for (const e of db.events) {
+    if (e.kind !== "Delivered") continue;
+    const key = e.customer + channelsById.get(e.campaign);
+    if (!deliveries.has(key)) deliveries.set(key, []);
+    deliveries.get(key)!.push(e);
+  }
+  for (const h of db.consents) {
+    if (h.source !== "Unsubscribe") continue;
+    const last = deliveries
+      .get(h.customer + h.channel)
+      ?.find((e) => e.at <= h.at && h.at - e.at <= 7 * day);
+    if (last)
+      db.events.push({ ...last, at: h.at, kind: "Unsubscribed", id: id() });
+  }
   db.workflows = presets(db, id);
   return db;
 }
