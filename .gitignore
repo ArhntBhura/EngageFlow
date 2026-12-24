@@ -1,0 +1,110 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+build/
+dist/
+next-env.d.ts
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/
+
+# Deployment
+.vercel/
+.netlify/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testing
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+
+# TypeScript
+*.tsbuildinfo
+
+# Cache
+.cache/
+.turbo/
+.eslintcache
+.tmp/
+tmp/
+temp/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Local data
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+uploads/
+storage/local/
+data/private/
+data/imports/
+exports/
+
+# AI development tools
+.opencode/
+opencode.json
+opencode.jsonc
+.claude/
+.cursor/
+.copilot/
+.codex/
+.ai/
+.agents/
+.aider*
+.continue/
+.windsurf/
+.github/copilot-instructions.md
+.github/instructions/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.cursorrules
+.cursorignore
+.windsurfrules
+
+# Internal development documentation
+TASKS.md
+PLAN.md
+PROGRESS.md
+IMPLEMENTATION_PLAN.md
+DEVELOPMENT_NOTES.md
+AI_NOTES.md
+docs/internal/
+docs/ai-generated/
+prompts/internal/
+
+# Local reports
+evaluation-results/
+benchmark-results/
+simulation-results/
