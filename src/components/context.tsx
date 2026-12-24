@@ -6,6 +6,7 @@ export type Workspace = {
   db: Store;
   people: Profile[];
   demo: boolean;
+  groq: boolean;
   role: string;
   save: (type: string, input?: unknown, message?: string) => Promise<boolean>;
   notify: (msg: string) => void;

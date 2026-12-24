@@ -1,4 +1,5 @@
 "use client";
+import { Copilot } from "./copilot";
 import { Templates } from "./templates";
 import { Campaigns } from "./campaigns";
 import { Segments } from "./segments";
@@ -40,6 +41,7 @@ export function Workspace({
 }) {
   const [db, update] = useState<Store>(),
     [demo, setDemo] = useState(true),
+    [groq, enable] = useState(false),
     [role, setRole] = useState("OWNER"),
     [error, fail] = useState(""),
     [toast, msg] = useState(""),
@@ -57,6 +59,7 @@ export function Workspace({
         : await request("workspace");
       if (active) {
         setDemo(browser);
+        enable(!!result.groq);
         setRole(result.role);
         update(result.db);
       }
@@ -133,7 +136,18 @@ export function Workspace({
   ];
   return (
     <Context.Provider
-      value={{ db, people, role, demo, api: request, notify, save, cash, when }}
+      value={{
+        db,
+        people,
+        role,
+        demo,
+        groq,
+        api: request,
+        notify,
+        save,
+        cash,
+        when,
+      }}
     >
       <Shell
         name={db.settings.name}
@@ -153,6 +167,8 @@ export function Workspace({
             <Campaigns id={id} />
           ) : page === "templates" ? (
             <Templates />
+          ) : page === "copilot" ? (
+            <Copilot />
           ) : page === "segments" ? (
             <Segments id={id} />
           ) : page === "customers" ? (

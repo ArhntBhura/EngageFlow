@@ -89,7 +89,7 @@ const steps = [
   "Review",
 ];
 export function Builder({ initial }: { initial?: Draft }) {
-  const { db, save, when } = useWorkspace(),
+  const { db, save, when, groq, api, notify } = useWorkspace(),
     router = useRouter(),
     params = useSearchParams(),
     s = db.settings;
@@ -284,7 +284,27 @@ export function Builder({ initial }: { initial?: Draft }) {
                   options={languages}
                   onChange={setLang}
                 />
-                <Button onClick={() => patch(suggestions(d, tone, lang))}>
+                <Button
+                  onClick={async () => {
+                    try {
+                      patch(
+                        groq
+                          ? ((await api("ai/content", {
+                              brief: JSON.stringify({
+                                objective: d.objective,
+                                channel: d.channel,
+                                discount: d.discount,
+                                tone,
+                                lang,
+                              }),
+                            })) as Pick<Draft, "a" | "b">)
+                          : suggestions(d, tone, lang),
+                      );
+                    } catch {
+                      notify("Content generation failed");
+                    }
+                  }}
+                >
                   Generate variants
                 </Button>
               </div>
