@@ -311,6 +311,7 @@ export type Store = {
   enrollments: Enrollment[];
   insights: Record<string, string>;
   paused: boolean;
+  reminders?: { id: string; customer: string; at: number; text: string }[];
 };
 export const uid = () => crypto.randomUUID();
 export function hash(s: string) {

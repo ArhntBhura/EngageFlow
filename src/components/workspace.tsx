@@ -167,6 +167,19 @@ export function Workspace({
           <>
             {db.jobs.filter((j) => j.status === "Pending").length} pending jobs
             · {db.jobs.filter((j) => j.status === "Failed").length} failed
+            {db.reminders?.map((r) => (
+              <div key={r.id} className="row between">
+                <span>
+                  {people.find((p) => p.id === r.customer)?.name}: {r.text}
+                </span>
+                <button
+                  className="link"
+                  onClick={() => save("dismissReminder", r.id)}
+                >
+                  Done
+                </button>
+              </div>
+            ))}
             <p>Simulation clock: {when(db.now, true)}</p>
           </>
         }

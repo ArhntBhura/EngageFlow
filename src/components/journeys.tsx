@@ -320,13 +320,15 @@ function Editor({ workflow: w }: { workflow: Journey }) {
             {needsValue.includes(s.type) && (
               <label>
                 Configuration · {s.type}{" "}
-                {s.type === "Branch"
-                  ? "(tag)"
-                  : s.type === "Wait until"
-                    ? "(ISO timestamp)"
-                    : s.type === "Product back in stock"
-                      ? "(event tag)"
-                      : ""}
+                {s.type === "Assign variant"
+                  ? "(A or B)"
+                  : s.type === "Branch"
+                    ? "(tag)"
+                    : s.type === "Wait until"
+                      ? "(ISO timestamp)"
+                      : s.type === "Product back in stock"
+                        ? "(event tag)"
+                        : ""}
                 {s.type.includes("segment") ? (
                   <select
                     value={s.value}
@@ -370,6 +372,17 @@ function Editor({ workflow: w }: { workflow: Journey }) {
             onClick={() => save("enroll", { workflow: w.id, customer })}
           >
             Simulate journey
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!w.active || !eligible.length}
+            onClick={() =>
+              confirm(
+                "Enroll up to 25 new matching customers in this simulation?",
+              ) && save("enroll", { workflow: w.id })
+            }
+          >
+            Enroll matching batch
           </Button>
         </div>
         {!w.active && <p>Activate a valid version to enroll a customer.</p>}

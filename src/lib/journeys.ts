@@ -103,6 +103,8 @@ export function check(steps: Step[], db: Store) {
         Number(value) >= (type === "Percentage split" ? 100 : 100000))
     )
       throw Error("Invalid threshold or percentage");
+    if (type === "Assign variant" && !["A", "B"].includes(value))
+      throw Error("Choose A or B for the variant");
     if (type.startsWith("Send") && !validBody(value))
       throw Error("Invalid message variables");
     if (
@@ -153,41 +155,47 @@ export function triggered(db: Store, p: Profile, t: Step) {
 }
 export function enroll(db: Store, input: unknown) {
   const { workflow, customer } = z
-      .object({ workflow: id, customer: id })
+      .object({ workflow: id, customer: id.optional() })
       .parse(input),
     w = find(db.workflows, workflow),
     version = w.versions.length,
-    t = check(w.versions[version - 1], db),
-    c = find(profiles(db), customer);
-  if (!w.active || !triggered(db, c, t))
-    throw Error("Activate a matching workflow first");
-  if (
-    db.enrollments.some(
-      (x) =>
-        x.workflow === workflow &&
-        x.customer === customer &&
-        x.version === version,
+    t = check(w.versions[version - 1], db);
+  if (!w.active) throw Error("Activate a workflow first");
+  const enrolled = new Set(
+    db.enrollments
+      .filter((x) => x.workflow === workflow && x.version === version)
+      .map((x) => x.customer),
+  );
+  const candidates = profiles(db)
+    .filter(
+      (p) =>
+        (!customer || p.id === customer) &&
+        !enrolled.has(p.id) &&
+        triggered(db, p, t),
     )
-  )
-    throw Error("Already enrolled in this version");
-  const enrollment = uid();
-  db.enrollments.unshift({
-    id: enrollment,
-    workflow,
-    customer,
-    version,
-    log: [],
-    done: false,
-    at: db.now,
-  });
-  enqueue(db, {
-    workflow,
-    customer,
-    due: db.now,
-    enrollment,
-    node: t.id,
-    key: enrollment + t.id,
-  });
+    .slice(0, 25);
+  if (!candidates.length)
+    throw Error("No new matching customers for this version");
+  for (const { id: customer } of candidates) {
+    const enrollment = uid();
+    db.enrollments.unshift({
+      id: enrollment,
+      workflow,
+      customer,
+      version,
+      log: [],
+      done: false,
+      at: db.now,
+    });
+    enqueue(db, {
+      workflow,
+      customer,
+      due: db.now,
+      enrollment,
+      node: t.id,
+      key: enrollment + t.id,
+    });
+  }
 }
 export function stepJourney(db: Store, j: Job, p: Profile) {
   const w = find(db.workflows, j.workflow!),
@@ -256,16 +264,23 @@ export function stepJourney(db: Store, j: Job, p: Profile) {
         yes = hash(w.id + p.id + node.id) * 100 < Number(value);
         break;
       case "Apply tag":
-        c.tags = [...new Set([...c.tags, value])];
+        p.tags = c.tags = [...new Set([...c.tags, value])];
         break;
       case "Remove tag":
-        c.tags = c.tags.filter((x) => x !== value);
+        p.tags = c.tags = c.tags.filter((x) => x !== value);
         break;
       case "Assign variant":
         e.arm = value === "B" ? "B" : "A";
         break;
       case "Create reminder":
         detail = " · " + value;
+        db.reminders ??= [];
+        db.reminders.push({
+          id: uid(),
+          customer: p.id,
+          at: db.now,
+          text: value,
+        });
         break;
       case "Send WhatsApp":
       case "Send email": {
@@ -304,7 +319,13 @@ export function stepJourney(db: Store, j: Job, p: Profile) {
           aiCost: 0,
         });
         db.recipients.push(r);
-        simulation.send(db, r, channel, render(value, p, db));
+        simulation.send(
+          db,
+          r,
+          channel,
+          render(value, p, db),
+          w.id + e.version + node.id,
+        );
         p = find(profiles(db), p.id);
         break;
       }

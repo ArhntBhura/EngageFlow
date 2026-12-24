@@ -34,12 +34,13 @@ const keys = [
   "jobs",
 ] as const;
 type Key = (typeof keys)[number];
-const meta = ({ settings, now, seed, paused, insights }: Store) => ({
+const meta = ({ settings, now, seed, paused, insights, reminders }: Store) => ({
   settings,
   now,
   seed,
   paused,
   insights,
+  reminders,
 });
 async function load(tx: Tx, workspace: string) {
   const [root] = await tx

@@ -32,6 +32,11 @@ export function apply(db: Store, type: string, input: unknown) {
       db.insights[title] = status;
       return;
     }
+    case "dismissReminder": {
+      const key = z.uuid().parse(input);
+      db.reminders = db.reminders?.filter((r) => r.id !== key);
+      return;
+    }
     case "workflow":
       return saveJourney(db, input);
     case "enroll":

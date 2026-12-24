@@ -208,6 +208,30 @@ export function simulate(db: Store, input: unknown) {
     .parse(input ?? {});
   if (paused !== undefined) db.paused = paused;
   if (db.paused) return;
-  db.now += hours * hour;
-  processDue(db);
+  if (!hours) {
+    processDue(db);
+    return;
+  }
+  // Visit scheduled instants in order so a large time jump does not skip waits or send during a different hour.
+  const target = db.now + hours * hour;
+  let remaining = 50;
+  while (remaining > 0) {
+    const next = db.jobs.reduce((min, j) => {
+      if (j.status !== "Pending" || j.due > target) return min;
+      const active = j.campaign
+        ? db.campaigns.some(
+            (c) =>
+              c.id === j.campaign &&
+              ["Scheduled", "Running"].includes(c.status),
+          )
+        : db.workflows.some((w) => w.id === j.workflow && w.active);
+      return active ? Math.min(min, Math.max(db.now, j.due)) : min;
+    }, Infinity);
+    if (!Number.isFinite(next)) break;
+    db.now = next;
+    const count = processDue(db, remaining);
+    if (!count) break;
+    remaining -= count;
+  }
+  db.now = target;
 }

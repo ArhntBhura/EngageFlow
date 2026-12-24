@@ -24,14 +24,15 @@ interface MessagingAdapter {
     recipient: Recipient,
     channel: Channel,
     body: string,
+    seedKey?: string,
   ): { delivered: boolean; clicked: boolean };
 }
 export const simulation: MessagingAdapter = {
-  send(db, r, channel, body) {
+  send(db, r, channel, body, seedKey = r.campaign) {
     const s = db.settings,
       base = { customer: r.customer, campaign: r.campaign, at: db.now },
       roll = (k: string, v: number) =>
-        hash(db.seed + r.campaign + r.customer + k) * 100 < v,
+        hash(db.seed + seedKey + r.customer + k) * 100 < v,
       record = (kind: Event["kind"]) =>
         db.events.push({ ...base, id: uid(), kind });
     r.message = body;
