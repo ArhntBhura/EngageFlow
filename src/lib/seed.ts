@@ -132,7 +132,7 @@ export function seed(seed = 42): Store {
           id: id(),
           customer,
           channel,
-          at: now - int(5) * day,
+          at: Math.max(joined + hour, now - int(5) * day),
           allowed: false,
           source: "Unsubscribe",
         });

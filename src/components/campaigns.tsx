@@ -21,6 +21,7 @@ import { Button } from "./ui/button";
 import { Body, Message } from "./templates";
 import { Rules, Preview, grouped } from "./segments";
 import { Create } from "./shell";
+import { checkOffer } from "@/lib/templates";
 export function Campaigns({ id }: { id?: string }) {
   const { db, when, save } = useWorkspace(),
     c = db.campaigns.find((x) => x.id === id),
@@ -100,12 +101,15 @@ export function Builder({ initial }: { initial?: Draft }) {
       if (initial) return initial;
       const seg = db.segments.find((x) => x.id === params.get("segment")),
         stage = params.get("stage");
-      return {
+      const initialDraft: Draft = {
         ...draft(s, uid()),
         hypothesis:
           params.get("hypothesis") ??
           "A personalized reminder increases purchases.",
-        objective: seg || stage ? "Customer retention" : "Cart recovery",
+        objective:
+          seg?.name === "Abandoned cart customers" || (!seg && !stage)
+            ? "Cart recovery"
+            : "Customer retention",
         segment: seg?.id ?? "",
         rule:
           seg?.rule ??
@@ -113,11 +117,37 @@ export function Builder({ initial }: { initial?: Draft }) {
             ? { field: "Customer lifetime stage", op: "Equals", value: stage }
             : { field: "Cart value", op: "Greater than", value: "0" }),
       };
+      return initialDraft.objective === "Cart recovery"
+        ? initialDraft
+        : {
+            ...initialDraft,
+            ...suggestions(initialDraft, s.tone, s.language),
+            cta: "Explore collection",
+          };
     }),
     [step, go] = useState(0),
     [tone, setTone] = useState(s.tone),
     [lang, setLang] = useState(s.language);
-  const patch = (v: Partial<Draft>) => set({ ...d, ...v });
+  const patch = (v: Partial<Draft>) => {
+    if (
+      v.objective &&
+      v.objective !== d.objective &&
+      !initial &&
+      !d.segment &&
+      !params.has("stage")
+    ) {
+      const changed = { ...d, ...v };
+      const isCart = v.objective === "Cart recovery";
+      set({
+        ...changed,
+        rule: isCart
+          ? { field: "Cart value", op: "Greater than", value: "0" }
+          : emptyRule(),
+        cta: isCart ? "Return to cart" : "Explore collection",
+        ...suggestions(changed, tone, lang),
+      });
+    } else set({ ...d, ...v });
+  };
   const field = (
     key: keyof Draft,
     label: string,
@@ -414,6 +444,15 @@ export function Builder({ initial }: { initial?: Draft }) {
                   ? `Control ${d.control}% / A ${d.split}% / B ${100 - d.control - d.split}%`
                   : "No experiment"}
               </p>
+              {d.discount > 0 && (
+                <p>
+                  Offer: {d.discount}% off a simulated purchase following a
+                  click
+                  {d.experiment
+                    ? " in variant B only. A has no discount."
+                    : "."}
+                </p>
+              )}
               <p>
                 Start {when(d.start || db.now, true)} · Outcome window ends{" "}
                 {when((d.start || db.now) + d.window * day, true)} · {s.zone}
@@ -448,6 +487,12 @@ export function Builder({ initial }: { initial?: Draft }) {
             </Button>
             <Button
               onClick={async () => {
+                try {
+                  checkOffer(d);
+                } catch (e) {
+                  notify((e as Error).message);
+                  return;
+                }
                 if (
                   confirm(
                     "Approve and run this simulated campaign? No real messages will be sent.",

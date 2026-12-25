@@ -78,7 +78,16 @@ export function Copilot() {
               Editable assumptions · {d.objective} · {d.channel} · {d.discount}%
               discount · {d.cta} · Immediate simulation after approval
             </p>
-            <p>{JSON.stringify(d.rule)}</p>
+            <div className="row my-3">
+              {("rules" in d.rule ? d.rule.rules : [d.rule]).map(
+                (rule, i) =>
+                  "field" in rule && (
+                    <span key={i} className="badge">
+                      {rule.field} · {rule.op.toLowerCase()} {rule.value}
+                    </span>
+                  ),
+              )}
+            </div>
             <p>
               A: {d.a}
               <br />

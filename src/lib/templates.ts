@@ -26,6 +26,30 @@ export function validBody(body: string) {
     body.replace(/{{(\w+)}}/g, (m, k) => (variables.includes(k) ? "" : m)),
   );
 }
+export function checkOffer(d: Draft) {
+  const variants = d.experiment
+    ? ([
+        [d.a, 0],
+        [d.b, d.discount],
+      ] as const)
+    : ([[d.a, d.discount]] as const);
+  for (const [body, allowed] of variants) {
+    const message = body + " " + d.cta;
+    if (
+      !allowed &&
+      /{{(discount_percentage|discount_code|offer_expiry)}}/.test(message)
+    )
+      throw Error(
+        "Discount variables require a configured offer. In an experiment, use them only in B.",
+      );
+    for (const match of message.matchAll(/(\d+(?:\.\d+)?)\s*%/g)) {
+      if (Number(match[1]) !== allowed)
+        throw Error(
+          `The message advertises ${match[1]}%. This variant has a ${allowed}% discount.`,
+        );
+    }
+  }
+}
 export function render(
   body: string,
   c: Profile | undefined,
@@ -101,9 +125,18 @@ export function suggestions(d: Draft, tone: string, lang: string) {
   const greeting =
       ["Dear", "Hi", "Hey", "Hello", "Welcome"][tones.indexOf(tone)] ?? "Hi",
     cart = d.objective === "Cart recovery",
-    topic = cart
-      ? "revisit your cart at {{store_name}}"
-      : "explore the latest collection at {{store_name}}",
+    topic = {
+      "Cart recovery": "revisit your cart at {{store_name}}",
+      "Back-in-stock notification": "check availability for {{product_name}}",
+      "Customer reactivation":
+        "see what’s new since your last visit to {{store_name}}",
+      "Customer retention": "explore your benefits at {{store_name}}",
+      "Repeat purchase": "shop your favourites again at {{store_name}}",
+      "Seasonal promotion": "browse this season’s edit at {{store_name}}",
+      "Product launch": "explore the latest collection at {{store_name}}",
+      "Cross-selling": "discover accessories to pair with your recent order",
+      Upselling: "explore premium styles at {{store_name}}",
+    }[d.objective],
     deal = d.discount
       ? " Use {{discount_code}} for {{discount_percentage}} off."
       : "";

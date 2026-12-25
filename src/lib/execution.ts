@@ -15,7 +15,7 @@ import {
 } from "./model";
 import { profiles, type Profile } from "./customers";
 import { audience, exclusion, matches } from "./segments";
-import { render, saveDraft } from "./templates";
+import { checkOffer, render, saveDraft } from "./templates";
 export function assign(d: Draft, customer: string): Arm {
   const p = hash(d.id + customer) * 100;
   return !d.experiment
@@ -29,6 +29,7 @@ export function assign(d: Draft, customer: string): Arm {
 export function launch(db: Store, input: unknown) {
   saveDraft(db, input);
   const c = db.campaigns[0];
+  checkOffer(c);
   if (c.start && c.start < db.now)
     throw Error("Choose a future date or clear the schedule");
   c.start = c.start || db.now;

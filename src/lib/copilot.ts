@@ -82,7 +82,7 @@ export function propose(goal: string, s: Settings, output?: unknown) {
         ? "Reconnect with inactive customers"
         : repeat
           ? "Encourage a repeat purchase"
-          : "Discover the UrbanNest collection",
+          : `Discover the ${s.name} collection`,
     description: goal,
     channel: q.includes("email")
       ? "Email"
@@ -98,6 +98,9 @@ export function propose(goal: string, s: Settings, output?: unknown) {
           : "Product launch",
     cta: cart ? "Return to cart" : "Explore collection",
     rule: { join: "AND", rules },
+    hypothesis: discount
+      ? "Adding a discount increases contribution per assigned customer."
+      : "Personalized copy increases purchases versus a holdout.",
     discount,
   };
   if (output) {
@@ -106,7 +109,7 @@ export function propose(goal: string, s: Settings, output?: unknown) {
       ...d,
       ...v,
       rule: { join: "AND" as const, rules: conditions },
-      discount: Math.min(s.discount, Math.max(0, v.discount)),
+      discount: Math.min(discount, Math.max(0, v.discount)),
     };
   }
   return { ...d, ...suggestions(d, s.tone, s.language) };

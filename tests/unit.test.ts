@@ -214,3 +214,15 @@ it("denies unrelated workspaces and unauthorized roles", () => {
   expect(permitted("MARKETER", "launch", true)).toBe(false);
   expect(permitted("ADMIN", "launch", true)).toBe(true);
 });
+it("rejects inconsistent offers before any campaign jobs are created", () => {
+  const state = structuredClone(db);
+  expect(() =>
+    launch(state, { ...d, discount: 10, b: "Enjoy 40% off" }),
+  ).toThrow("advertises");
+  expect(state.jobs).toHaveLength(0);
+});
+it("keeps simulated opt-outs after registration", () => {
+  for (const c of people)
+    if (c.history.some((h) => h.at < c.joined))
+      throw Error("Invalid consent timeline");
+});
