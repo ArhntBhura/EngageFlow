@@ -1,4 +1,4 @@
-import { simulation, enqueue } from "./messaging";
+import { simulation, enqueue, simulatePurchase } from "./messaging";
 import { stepJourney } from "./journeys";
 import { z } from "zod";
 import {
@@ -95,9 +95,7 @@ function dispatch(db: Store, j: Job, p: Profile) {
       ? "Audience changed"
       : c.discount > s.discount
         ? "Discount limit"
-        : db.now >= r.at + c.window * day
-          ? "Window closed"
-          : "");
+        : "");
   if (db.now >= r.at + c.window * day) {
     r.reason = "Window closed";
     return;
@@ -111,37 +109,8 @@ function dispatch(db: Store, j: Job, p: Profile) {
           c.channel,
           render((r.arm === "A" ? c.a : c.b) + "\n" + c.cta, p, db, c),
         );
-  const baseline =
-    hash(key + "natural") * 100 < s.baseline + (delivered ? s.effect : 0);
-  if (!baseline && !(clicked && hash(key + "sale") * 100 < s.purchase)) return;
-  const product = p.product ?? db.products[0];
-  if (!product) return;
-  const gross = p.open
-      ? p.cart!.gross
-      : Math.round(s.average * (0.6 + 0.8 * hash(key + "value"))),
-    discount =
-      clicked && (!c.experiment || r.arm === "B")
-        ? Math.round((gross * c.discount) / 100)
-        : 0;
-  db.orders.push({
-    id: uid(),
-    customer: p.id,
-    at: db.now,
-    product: product.id,
-    gross,
-    discount,
-    cancelled: false,
-    refund: 0,
-  });
-  find(db.customers, p.id).active = db.now;
-  if (clicked)
-    db.events.push({
-      id: uid(),
-      customer: p.id,
-      campaign: c.id,
-      at: db.now,
-      kind: "Converted",
-    });
+  const offer = !c.experiment || r.arm === "B" ? c.discount : 0;
+  simulatePurchase(db, p, r, { delivered, clicked }, key, offer);
 }
 export function processDue(db: Store, limit = 50, maxAttempts = 3) {
   if (db.paused) return 0;

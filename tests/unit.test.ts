@@ -254,3 +254,27 @@ it("credits delayed sales without inflating a later send cohort", () => {
   expect(period.conversion).toBeNull();
   expect(period.comparison[0].attributedContribution).toBe(4250);
 });
+it("exits after a simulated cart recovery before the follow-up", () => {
+  const state = structuredClone(db),
+    flow = state.workflows[0];
+  flow.active = true;
+  Object.assign(state.settings, {
+    delivery: 100,
+    read: 100,
+    click: 100,
+    purchase: 100,
+    unsubscribe: 0,
+  });
+  enroll(state, { workflow: flow.id, customer: p.id });
+  processDue(state);
+  state.now += 2 * hour;
+  processDue(state);
+  state.now += day;
+  processDue(state);
+  expect(state.enrollments[0].log).toContain("Customer purchased? · Yes");
+  expect(
+    state.events.filter(
+      (x) => x.customer === p.id && x.kind === "Sent" && x.at >= db.now,
+    ),
+  ).toHaveLength(1);
+});

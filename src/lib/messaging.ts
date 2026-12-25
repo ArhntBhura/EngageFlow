@@ -1,3 +1,4 @@
+import type { Profile } from "./customers";
 import {
   uid,
   hash,
@@ -62,3 +63,42 @@ export const simulation: MessagingAdapter = {
     return { delivered, clicked };
   },
 };
+
+export function simulatePurchase(
+  db: Store,
+  p: Profile,
+  r: Recipient,
+  { delivered, clicked }: { delivered: boolean; clicked: boolean },
+  key: string,
+  offer = 0,
+) {
+  const s = db.settings;
+  const baseline =
+    hash(key + "natural") * 100 < s.baseline + (delivered ? s.effect : 0);
+  if (!baseline && !(clicked && hash(key + "sale") * 100 < s.purchase)) return;
+  const product = p.product ?? db.products[0];
+  if (!product) return;
+  const gross = p.open
+      ? p.cart!.gross
+      : Math.round(s.average * (0.6 + 0.8 * hash(key + "value"))),
+    discount = clicked && offer > 0 ? Math.round((gross * offer) / 100) : 0;
+  db.orders.push({
+    id: uid(),
+    customer: p.id,
+    at: db.now,
+    product: product.id,
+    gross,
+    discount,
+    cancelled: false,
+    refund: 0,
+  });
+  find(db.customers, p.id).active = db.now;
+  if (clicked)
+    db.events.push({
+      id: uid(),
+      customer: p.id,
+      campaign: r.campaign,
+      at: db.now,
+      kind: "Converted",
+    });
+}

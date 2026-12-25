@@ -15,7 +15,7 @@ import {
 import { type Profile, profiles } from "./customers";
 import { exclusion, matches } from "./segments";
 import { validBody, render } from "./templates";
-import { enqueue, simulation } from "./messaging";
+import { enqueue, simulation, simulatePurchase } from "./messaging";
 export const triggers = [
   "Cart abandoned",
   "Customer registered",
@@ -319,12 +319,19 @@ export function stepJourney(db: Store, j: Job, p: Profile) {
           aiCost: 0,
         });
         db.recipients.push(r);
-        simulation.send(
+        const result = simulation.send(
           db,
           r,
           channel,
           render(value, p, db),
           w.id + e.version + node.id,
+        );
+        simulatePurchase(
+          db,
+          p,
+          r,
+          result,
+          `${db.seed}:${w.id}:${e.version}:${node.id}:${p.id}`,
         );
         p = find(profiles(db), p.id);
         break;
