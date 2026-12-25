@@ -25,7 +25,7 @@ export function apply(db: Store, type: string, input: unknown) {
     case "insight": {
       const { title, status } = z
         .object({
-          title: z.string().regex(/^[a-zA-Z ]{1,80}$/),
+          title: z.string().regex(/^[a-zA-Z -]{1,80}$/),
           status: z.enum(["Saved", "Dismissed", "Investigated", "Open"]),
         })
         .parse(input);

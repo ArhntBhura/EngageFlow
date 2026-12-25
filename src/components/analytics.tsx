@@ -168,6 +168,7 @@ export default function Analytics({ full = false }: { full?: boolean }) {
       name: formatInTimeZone(t.at, s.zone, "d MMM"),
       revenue: t.revenue / 100,
       attributed: t.attributed / 100,
+      conversion: t.messages ? t.converted / t.messages : 0,
     })),
     funnel = Object.entries({
       Sent: r.sent,
@@ -181,7 +182,7 @@ export default function Analytics({ full = false }: { full?: boolean }) {
     [
       ["Total revenue", "revenue", "revenue"],
       ["Attributed revenue", "attributed", "attributed"],
-      ["Conversion rate", "conversion", "orders"],
+      ["Conversion rate", "conversion", "conversion"],
       ["Active customers", "active", "active"],
       ["Est. incremental revenue", "incremental"],
       ["Recovered carts", "recovered"],
@@ -255,7 +256,26 @@ export default function Analytics({ full = false }: { full?: boolean }) {
               variant="outline"
               disabled={!comparison.length}
               onClick={() =>
-                csv(comparison.map((x) => ({ ...x, revenue: x.revenue / 100 })))
+                csv(
+                  comparison.map((x) => ({
+                    ...x,
+                    currency: s.currency,
+                    ...Object.fromEntries(
+                      (
+                        [
+                          "gross",
+                          "discount",
+                          "refund",
+                          "revenue",
+                          "messaging",
+                          "ai",
+                          "cogs",
+                          "attributedContribution",
+                        ] as const
+                      ).map((k) => [k, x[k] / 100]),
+                    ),
+                  })),
+                )
               }
             >
               <Download />
@@ -370,12 +390,35 @@ export default function Analytics({ full = false }: { full?: boolean }) {
               ))}
             </div>
             <p className="mt-4">
-              Conversions count distinct campaign–customer pairs with a credited
-              order, divided by sends. Delivery counts events. Campaign,
-              channel, objective and variant filters restrict sales to credited
-              orders. Segment membership is current. Lifecycle and segment
-              charts describe the workspace.
+              Conversion rate divides distinct campaign–customer pairs with both
+              a send and a credited order in the period by sends. Revenue uses
+              order dates. Delivery counts events. Campaign, channel, objective
+              and variant filters restrict sales to credited orders. Segment
+              membership is current. Lifecycle and segment charts describe the
+              workspace.
             </p>
+          </Panel>
+          <Panel title="Attributed contribution">
+            <p className="mb-4">
+              Click-credited sales less discounts, refunds, estimated goods
+              cost, messaging and AI costs. Use randomized experiments to
+              estimate incremental profit.
+            </p>
+            <Table
+              items={comparison}
+              size={6}
+              columns={{
+                Campaign: (x) => x.name,
+                Gross: (x) => cash(x.gross),
+                Discount: (x) => cash(x.discount),
+                Refunds: (x) => cash(x.refund),
+                Net: (x) => cash(x.revenue),
+                COGS: (x) => cash(x.cogs),
+                Messaging: (x) => cash(x.messaging),
+                AI: (x) => cash(x.ai),
+                Contribution: (x) => cash(x.attributedContribution),
+              }}
+            />
           </Panel>
           <div className="cols">
             <Panel title="Channel performance">

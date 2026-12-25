@@ -5,7 +5,7 @@ import { matches, exclusion, quiet, audience } from "../src/lib/segments";
 import { type Rule, day, hour, uid, draft, net } from "../src/lib/model";
 import { assign, launch, processDue, transition } from "../src/lib/execution";
 import { experiment, ratio, wilson } from "../src/lib/experiments";
-import { attribute } from "../src/lib/analytics";
+import { attribute, report } from "../src/lib/analytics";
 import { membership, permitted } from "../src/lib/permissions";
 import { propose } from "../src/lib/copilot";
 import { render, validBody } from "../src/lib/templates";
@@ -225,4 +225,32 @@ it("keeps simulated opt-outs after registration", () => {
   for (const c of people)
     if (c.history.some((h) => h.at < c.joined))
       throw Error("Invalid consent timeline");
+});
+it("credits delayed sales without inflating a later send cohort", () => {
+  const s = structuredClone(db),
+    r = s.recipients.find((r) => r.arm !== "Control")!,
+    base = { customer: r.customer, campaign: r.campaign };
+  s.events = [
+    { ...base, id: uid(), at: s.now - 2 * day, kind: "Sent" },
+    { ...base, id: uid(), at: s.now - 2 * day + hour, kind: "Clicked" },
+  ];
+  s.orders = [
+    {
+      ...s.orders[0],
+      customer: r.customer,
+      at: s.now,
+      gross: 10000,
+      discount: 1000,
+      refund: 500,
+      cancelled: false,
+    },
+  ];
+  const period = report(s, profiles(s), {
+    from: s.now - day,
+    to: s.now + 1,
+    campaign: r.campaign,
+  });
+  expect(period.attributed).toBe(8500);
+  expect(period.conversion).toBeNull();
+  expect(period.comparison[0].attributedContribution).toBe(4250);
 });

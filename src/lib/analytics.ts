@@ -6,7 +6,7 @@ export function attribute(db: Store) {
   const clicks = group(db.events.filter((e) => e.kind === "Clicked")),
     credits = new Map<string, Event>();
   for (const o of db.orders) {
-    if (o.cancelled || !net(o)) continue;
+    if (o.cancelled) continue;
     const candidates = clicks
       .get(o.customer)
       ?.filter((e) => e.at <= o.at && o.at - e.at <= day * db.settings.window);
@@ -50,6 +50,11 @@ export function report(db: Store, people: Profile[], f: Filters) {
     events = db.events.filter(
       (e) => period(e.at) && arms.has(e.campaign + e.customer),
     ),
+    sends = new Map(
+      events
+        .filter((e) => e.kind === "Sent")
+        .map((e) => [e.campaign + e.customer, e.at]),
+    ),
     filtered = f.campaign || f.variant || f.channel || f.objective,
     index = outcomes(db);
   const trend = Array.from(
@@ -60,6 +65,7 @@ export function report(db: Store, people: Profile[], f: Filters) {
         attributed: 0,
         messages: 0,
         orders: 0,
+        converted: 0,
         repeat: 0,
         optOut: 0,
         recovered: 0,
@@ -67,15 +73,17 @@ export function report(db: Store, people: Profile[], f: Filters) {
       }),
     ),
     bucket = (at: number) => trend[Math.floor((at - f.from) / day)],
-    sales = new Map<string, number>(),
+    sales = new Map<
+      string,
+      { gross: number; discount: number; refund: number; revenue: number }
+    >(),
     buyers = new Set<string>(),
     recovered = new Set<string>(),
     customers = new Map(members.map((x) => [x.id, x]));
   let revenue = 0,
     attributed = 0;
   for (const o of db.orders) {
-    if (!period(o.at) || !ids.has(o.customer) || o.cancelled || net(o) <= 0)
-      continue;
+    if (!period(o.at) || !ids.has(o.customer) || o.cancelled) continue;
     const credit = credits.get(o.id),
       campaign =
         credit && arms.has(credit.campaign + o.customer)
@@ -90,13 +98,29 @@ export function report(db: Store, people: Profile[], f: Filters) {
     b.orders++;
     const c = customers.get(o.customer)!;
     if (c.first && c.first < o.at) b.repeat++;
-    if (c.cart && c.cart.at < o.at && !recovered.has(c.id)) {
+    if (value > 0 && c.cart && c.cart.at < o.at && !recovered.has(c.id)) {
       b.recovered++;
       recovered.add(c.id);
     }
     if (campaign) {
-      sales.set(campaign, (sales.get(campaign) ?? 0) + value);
-      buyers.add(campaign + o.customer);
+      const totals = sales.get(campaign) ?? {
+        gross: 0,
+        discount: 0,
+        refund: 0,
+        revenue: 0,
+      };
+      totals.gross += o.gross;
+      totals.discount += o.discount;
+      totals.refund += o.refund;
+      totals.revenue += value;
+      sales.set(campaign, totals);
+      // Revenue follows the order date. Conversion uses a matched send cohort.
+      const key = campaign + o.customer,
+        sentAt = sends.get(key);
+      if (value > 0 && sentAt !== undefined && !buyers.has(key)) {
+        buyers.add(key);
+        bucket(sentAt).converted++;
+      }
       attributed += value;
       b.attributed += value;
     }
@@ -120,15 +144,11 @@ export function report(db: Store, people: Profile[], f: Filters) {
     read = kind("Read"),
     clicked = kind("Clicked"),
     unsub = kind("Unsubscribed"),
-    sentKeys = new Set(
-      events
-        .filter((e) => e.kind === "Sent")
-        .map((e) => e.campaign + e.customer),
-    ),
-    spend = recipients.reduce(
-      (n, r) => n + (sentKeys.has(r.campaign + r.customer) ? r.cost : 0),
-      0,
-    );
+    costs = new Map<string, number>();
+  for (const r of recipients)
+    if (sends.has(r.campaign + r.customer))
+      costs.set(r.campaign, (costs.get(r.campaign) ?? 0) + r.cost);
+  const spend = [...costs.values()].reduce((a, b) => a + b, 0);
   let incremental = 0,
     profit = 0,
     investment = 0,
@@ -161,6 +181,15 @@ export function report(db: Store, people: Profile[], f: Filters) {
           lift = result.delta.lift;
         }
       }
+      const totals = sales.get(c.id) ?? {
+        gross: 0,
+        discount: 0,
+        refund: 0,
+        revenue: 0,
+      };
+      const messaging = costs.get(c.id) ?? 0,
+        ai = period(c.start) ? c.aiCost : 0,
+        cogs = Math.round((totals.revenue * db.settings.cogs) / 100);
       return {
         id: c.id,
         name: c.name,
@@ -168,11 +197,15 @@ export function report(db: Store, people: Profile[], f: Filters) {
         messages,
         conversions,
         rate: ratio(conversions, messages),
-        revenue: sales.get(c.id) ?? 0,
+        ...totals,
+        messaging,
+        ai,
+        cogs,
+        attributedContribution: totals.revenue - cogs - messaging - ai,
         lift,
       };
     })
-    .filter((r) => r.messages || r.revenue || r.lift !== null)
+    .filter((r) => r.messages || r.gross || r.lift !== null)
     .sort((a, b) => b.revenue - a.revenue);
   const by = (key: "arm" | "channel", values: readonly string[]) =>
     values.map((name) => {

@@ -1,4 +1,5 @@
-import { type Store, day } from "./model";
+import { type Store, day, money, net } from "./model";
+import { matches } from "./segments";
 import { type Profile } from "./customers";
 import { experiment, outcomes, pct } from "./experiments";
 import { report } from "./analytics";
@@ -40,6 +41,26 @@ export function evidence(db: Store, people: Profile[]) {
     arms = low?.arms,
     orders = db.orders.filter((o) => !o.cancelled),
     counts = (name: string) => people.filter((p) => p.stage === name).length;
+  const best = db.segments
+    .map((s) => {
+      const members = people.filter((c) => matches(c, s.rule, db));
+      const sales = members.reduce(
+        (sum, c) =>
+          sum +
+          c.orders.reduce(
+            (n, o) => n + (o.at >= db.now - 30 * day ? net(o) : 0),
+            0,
+          ),
+        0,
+      );
+      return {
+        name: s.name,
+        count: members.length,
+        average: sales / (members.length || 1),
+      };
+    })
+    .filter((x) => x.count >= 10)
+    .sort((a, b) => b.average - a.average)[0];
   const items: [string, string, string, string, string, string, string?][] = [
     [
       "Cart recovery",
@@ -127,6 +148,15 @@ export function evidence(db: Store, people: Profile[]) {
       low?.c.id,
     ],
   ];
+  if (best)
+    items.unshift([
+      "Leading segment",
+      "Medium",
+      `${best.name}: ${money(best.average, db.settings.currency)} net sales per member over 30 days (${best.count} members). Highest among segments with at least 10 members.`,
+      best.name,
+      "Compare a cross-sell with a repeat purchase reminder",
+      "A complementary product may increase contribution.",
+    ]);
   return items.map(
     ([title, priority, metric, segment, action, hypothesis, campaign]) => ({
       title,
