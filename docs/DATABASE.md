@@ -2,11 +2,11 @@
 
 ## Manual setup
 
-1. Select a dedicated Supabase PostgreSQL project and enable email/password authentication. Configure site and redirect URLs. Use a test account and note its Auth UUID. Supply only the project URL and browser-safe public key to `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-2. Store a pooled runtime URL in `DATABASE_URL` and a direct or session-mode migration URL in `DIRECT_URL`. Use the provider's TLS settings. Both stay server-side. Set `DATA_MODE=postgres`. The migration command reads `.env` and shell variables. Check the database target before running it.
+1. Select a dedicated Neon project and branch. Under **Connect**, copy the [pooled URL](https://neon.com/docs/connect/connect-from-any-app) (hostname includes `-pooler`) into `DATABASE_URL`, then disable pooling and copy the direct URL into `DIRECT_URL`. Preserve TLS settings. Check the branch, database and role. The migration command reads `.env` and shell variables; exported shell variables take precedence.
+2. Enable Managed Better Auth on the same branch and configure email/password login. Copy the branch Auth URL into `NEON_AUTH_BASE_URL`. Set `NEON_AUTH_COOKIE_SECRET` to a unique private secret (generate locally with `openssl rand -base64 32`). Set `DATA_MODE=postgres`. Localhost is pre-approved. Add the exact deployed HTTPS origin under [trusted domains](https://neon.com/docs/auth/guides/configure-domains) before production sign-in. Keep credentials server-side.
 3. Review `drizzle/0000_silky_domino.sql` and `drizzle/0001_reporting_keys.sql`. Run `pnpm migrate` manually. For schema changes use `pnpm generate`, review SQL and metadata, then migrate a test database first. Do not run migrations during a build.
-4. Run `pnpm exec tsx scripts/seed.ts "$OWNER_UUID" "$OWNER_EMAIL"` against the intended test database. This creates an owner profile, a workspace with new UUIDs, membership and fictional commerce data. Set those shell variables to the test Auth user's UUID and email. The seed command uses `DATABASE_URL`. Keep real customer information out of this system.
-5. Start the app and sign in. Switch workspaces in Settings. New Auth accounts have no implicit workspace access. Add further test users through an authorized database administration session. Substitute actual test IDs for the placeholders:
+4. Start `pnpm dev`, register at `/signup` and complete any email verification. The initial membership denial is expected. Use the new Neon Auth user UUID and email from the same branch. Run `pnpm exec tsx scripts/seed.ts "$OWNER_UUID" "$OWNER_EMAIL"` against the intended test database. This creates an owner profile, a workspace with new UUIDs, membership and fictional commerce data. Set those shell variables to the test Auth user's UUID and email. The seed command uses `DATABASE_URL`. Keep real customer information out of this system.
+5. Sign in at `/login`. Switch workspaces in Settings. New Auth accounts have no implicit workspace access. Add further test users through an authorized database administration session. Substitute actual test IDs for the placeholders:
 
 ```sql
 begin;
@@ -33,7 +33,7 @@ Campaign/customer uniqueness protects participation. Workspace/job keys protect 
 
 ## Optional local PostgreSQL integration check
 
-Use a disposable loopback PostgreSQL database. The integration test checks for `127.0.0.1` without query parameters and cleans up its test workspace. It requires a migrated database and no Supabase credentials. Replace the example database name and port to suit the local installation.
+Use a disposable loopback PostgreSQL database. The integration test checks for `127.0.0.1` without query parameters and cleans up its test workspace. It requires a migrated database and no Neon Auth credentials. Replace the example database name and port to suit the local installation.
 
 ```sh
 export DATABASE_URL=postgresql://127.0.0.1:5432/engageflow_test
@@ -41,4 +41,4 @@ DIRECT_URL="$DATABASE_URL" pnpm migrate
 pnpm exec tsx tests/postgres.ts
 ```
 
-This exercises the repository directly, including non-member denial, projection writes, workflow consent rechecks and two concurrent processors. Hosted Supabase sessions, connection pooling and managed cron need separate verification.
+This exercises the repository directly, including non-member denial, projection writes, workflow consent rechecks and two concurrent processors. Hosted Neon Auth sessions, connection pooling and managed cron need separate verification.

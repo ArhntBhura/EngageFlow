@@ -30,7 +30,7 @@ Open [localhost:3000/demo](http://localhost:3000/demo). No accounts, network ser
 
 ## Stack and architecture
 
-Next.js App Router and React with strict TypeScript. The UI uses Tailwind CSS, shadcn/ui components, Lucide, Motion, React Hook Form, React Flow and Recharts. Shared TypeScript services validate inputs with Zod, apply deterministic policy and calculate financial results. Demo state lives in IndexedDB. In account mode, Route Handlers verify Supabase Auth users and apply commands through Drizzle and PostgreSQL. The optional Groq provider uses the Vercel AI SDK. No persistent worker is required.
+Next.js App Router and React with strict TypeScript. The UI uses Tailwind CSS, shadcn/ui components, Lucide, Motion, React Hook Form, React Flow and Recharts. Shared TypeScript services validate inputs with Zod, apply deterministic policy and calculate financial results. Demo state lives in IndexedDB. In account mode, Route Handlers verify Neon Auth sessions and apply commands through Drizzle and PostgreSQL. The optional Groq provider uses the Vercel AI SDK. No persistent worker is required.
 
 - [Architecture and API](docs/ARCHITECTURE.md)
 - [Database setup and access](docs/DATABASE.md)
@@ -42,28 +42,24 @@ Next.js App Router and React with strict TypeScript. The UI uses Tailwind CSS, s
 
 Use [.env.example](.env.example) as the complete reference. Keep secrets in local `.env` or server environment settings. Never put a private key in `NEXT_PUBLIC_*`.
 
-| Configuration                                                                                                       | Use                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `DATA_MODE=demo`, `AI_PROVIDER=mock`, `MESSAGING_MODE=simulation`, `SCHEDULER_MODE=manual`                          | Safe defaults. Messaging supports simulation only.                                                                            |
-| `SIMULATION_SEED`, `DEFAULT_CURRENCY`, `DEFAULT_TIMEZONE`, `DEFAULT_CONTROL_GROUP_PERCENT`, `DEFAULT_FREQUENCY_CAP` | Initial workspace values. Reset the demo to apply a new seed.                                                                 |
-| `NEXT_PUBLIC_APP_URL`, `APP_NAME`                                                                                   | Deployment metadata. Use the actual site URL for authentication redirects.                                                    |
-| `DATABASE_URL`, `DIRECT_URL`                                                                                        | Runtime connection and migration connection. Drizzle Kit falls back to `DATABASE_URL` if the direct URL is absent.            |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`                                                         | Public Supabase project configuration, required for account mode. `SUPABASE_SERVICE_ROLE_KEY` is reserved and can stay blank. |
-| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FAST_MODEL`, `AI_MAX_OUTPUT_TOKENS`, `AI_REQUEST_TIMEOUT_MS`, `AI_MAX_RETRIES`  | Optional, server-side. Defaults: 1,024 output tokens, 30 seconds and two retries.                                             |
-| `CRON_SECRET`, `JOB_BATCH_SIZE`, `JOB_MAX_ATTEMPTS`                                                                 | Optional protected scheduler. Default cron batch: 50 jobs; maximum three attempts by default.                                 |
+| Configuration                                                                                                       | Use                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `DATA_MODE=demo`, `AI_PROVIDER=mock`, `MESSAGING_MODE=simulation`, `SCHEDULER_MODE=manual`                          | Safe defaults. Messaging supports simulation only.                                                                 |
+| `SIMULATION_SEED`, `DEFAULT_CURRENCY`, `DEFAULT_TIMEZONE`, `DEFAULT_CONTROL_GROUP_PERCENT`, `DEFAULT_FREQUENCY_CAP` | Initial workspace values. Reset the demo to apply a new seed.                                                      |
+| `NEXT_PUBLIC_APP_URL`, `APP_NAME`                                                                                   | Deployment metadata. Use the actual site URL for authentication redirects.                                         |
+| `DATABASE_URL`, `DIRECT_URL`                                                                                        | Runtime connection and migration connection. Drizzle Kit falls back to `DATABASE_URL` if the direct URL is absent. |
+| `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`                                                                     | Server-only branch Auth URL and cookie signing secret (at least 32 characters).                                    |
+| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FAST_MODEL`, `AI_MAX_OUTPUT_TOKENS`, `AI_REQUEST_TIMEOUT_MS`, `AI_MAX_RETRIES`  | Optional, server-side. Defaults: 1,024 output tokens, 30 seconds and two retries.                                  |
+| `CRON_SECRET`, `JOB_BATCH_SIZE`, `JOB_MAX_ATTEMPTS`                                                                 | Optional protected scheduler. Default cron batch: 50 jobs; maximum three attempts by default.                      |
 
-### Manual PostgreSQL and Supabase setup
+### Neon PostgreSQL and authentication
 
-Create your own Supabase project, enable email/password authentication, allow the local and intended production URLs, and create a test owner account. Set `DATA_MODE=postgres`, both Supabase public variables and the server database URLs. Use a dedicated empty database and verify the selected target. The runtime role needs the access described in [DATABASE.md](docs/DATABASE.md).
+1. In [Neon](https://console.neon.tech/), select a dedicated branch. Copy the pooled connection string to `DATABASE_URL` and the direct one to `DIRECT_URL`. Preserve TLS options. Both URLs must select the same database and branch.
+2. Enable [Managed Better Auth](https://neon.com/docs/auth/quick-start/nextjs) and email/password sign-in on this branch. Set `NEON_AUTH_BASE_URL` to its Auth URL and `NEON_AUTH_COOKIE_SECRET` to a private random value of at least 32 characters. Set `DATA_MODE=postgres`. See [database setup](docs/DATABASE.md) for role requirements.
+3. Check the target and run `pnpm migrate` manually. Start `pnpm dev`, open `/signup` and verify your email if prompted. A new user has no workspace until granted membership.
+4. Copy the user UUID and email from Neon Auth into the shell variables `OWNER_UUID` and `OWNER_EMAIL`. In a second terminal, run `pnpm exec tsx scripts/seed.ts "$OWNER_UUID" "$OWNER_EMAIL"` once. Each invocation creates a new fictional workspace. Open `/login` to sign in and verify the OWNER role in Settings.
 
-```sh
-# Apply the checked-in SQL manually, outside the application build.
-pnpm migrate
-# Optional: create a new fictional workspace and grant the test user ownership.
-pnpm exec tsx scripts/seed.ts "$OWNER_UUID" "$OWNER_EMAIL"
-```
-
-Use the authenticated test user's UUID and email. Each seed run creates a separate workspace. `pnpm generate` is only for producing new migrations after schema edits. Restart Next.js after changing configuration. Sign in at `/login`. Account creation alone does not grant membership.
+`pnpm generate` is only for producing new migrations after schema edits. Restart Next.js after changing configuration. Never include database or Auth secrets in client-side variables.
 
 ### Optional Groq setup
 
@@ -87,9 +83,9 @@ Run these sequentially, especially type checking and building: Next regenerates 
 
 1. Review the local commits and publish your repository yourself. In Vercel, import that repository, choose Next.js, the repository root and Node.js 24. Use the pnpm lockfile and `pnpm build`.
 2. Set the environment for each scope separately. Start with the four safe runtime defaults, `NEXT_PUBLIC_APP_URL` and no secrets. Keep preview environments isolated. Rebuild after changing public variables.
-3. If using account mode, configure Supabase, migrations, owner membership and provider variables manually before enabling it. Add the deployed origin to Supabase's redirect allowlist. Keep direct migration credentials off the runtime where possible.
+3. If using account mode, configure Neon, migrations, owner membership and provider variables manually before enabling it. Add the deployed HTTPS origin to the production branch's Neon Auth trusted domains and use a separate production cookie secret. Keep direct migration credentials off the runtime where possible.
 4. Deploy from the Vercel dashboard and verify `/demo`, a draft and an opt-out. No cron schedule is installed. To opt in later, configure `SCHEDULER_MODE=cron`, a private `CRON_SECRET` and a Vercel Cron GET for `/api/cron/process`. Check [plan limits](https://vercel.com/docs/cron-jobs/usage-and-pricing) and [timing guarantees](https://vercel.com/docs/cron-jobs/manage-cron-jobs). Hobby schedules can be limited to daily runs with hour-level timing variation. Batch size, cold starts, database latency and function duration also affect throughput.
 
 ## Limits
 
-This is a simulator. Modelled outcomes do not establish real revenue, statistical power or deliverability. The mock assistant covers representative objectives and requires human review. Activation and enrollment are separate; triggers use synthetic customer state. Demo time starts on 30 June 2026. Scheduled runs process bounded batches; large audiences may need several runs. Browser storage is subject to quota and clearing. The current PostgreSQL adapter serializes workspace changes, hydrates a workspace snapshot and refreshes reporting projections. It is intended for the supplied data scale, with no large-tenant throughput guarantee. Supabase-hosted authentication, live Groq, Vercel deployment and managed cron require manual verification.
+This is a simulator. Modelled outcomes do not establish real revenue, statistical power or deliverability. The mock assistant covers representative objectives and requires human review. Activation and enrollment are separate; triggers use synthetic customer state. Demo time starts on 30 June 2026. Scheduled runs process bounded batches; large audiences may need several runs. Browser storage is subject to quota and clearing. The current PostgreSQL adapter serializes workspace changes, hydrates a workspace snapshot and refreshes reporting projections. It is intended for the supplied data scale, with no large-tenant throughput guarantee. Hosted Neon authentication, live Groq, Vercel deployment and managed cron require manual verification.

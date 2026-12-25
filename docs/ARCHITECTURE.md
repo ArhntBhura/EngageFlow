@@ -8,7 +8,7 @@ flowchart TD
   Mode -->|Demo| Local[Browser commands]
   Local --> IDB[(IndexedDB)]
   Mode -->|Account| API[Next.js Route Handlers]
-  API --> Auth[Supabase Auth and membership]
+  API --> Auth[Neon Auth and membership]
   Auth --> PG[(Drizzle and PostgreSQL)]
   Auth --> AI[Optional Groq structured generation]
   Local --> Rules[Shared domain services]
@@ -31,13 +31,13 @@ flowchart TD
 
 The browser loads the seeded dataset once per dashboard layout. A command operates on a copy; IndexedDB checks the revision before committing. Separate origins and browser profiles have isolated demos. Clearing site storage removes local data. Public demos have no database or provider access through their UI.
 
-PostgreSQL mode sends a bearer token and an optional workspace identifier. Each mutation runs under a workspace transaction lock, checks role and revision, updates changed rows and derived tables, records an audit entry and returns a compressed snapshot. This favours consistent economics at demo scale. At higher volumes replace snapshot transfers and full projection refreshes with bounded server-side reads and incremental updates before onboarding larger tenants.
+PostgreSQL mode uses a session cookie and an optional workspace identifier. Each mutation runs under a workspace transaction lock, checks role and revision, updates changed rows and derived tables, records an audit entry and returns a compressed snapshot. This favours consistent economics at demo scale. At higher volumes replace snapshot transfers and full projection refreshes with bounded server-side reads and incremental updates before onboarding larger tenants.
 
 Manual runs process at most 50 jobs. Advancing simulated time visits due instants up to the same budget. Process outstanding batches before advancing beyond the observation window. Paused work remains pending; cancelled work cannot send. A claim expires after 15 minutes. Retryable job failures move the due time forward one hour; terminal failures remain visible in job history. Transactions serialize competing processors, and unique keys backstop repeated scheduling. A crashed transaction rolls back its changes. Cron chooses one eligible workspace, uses the later of wall and virtual time and applies configured batch and attempt limits. Never mix a historical virtual clock with real cron timing without checking the dates first.
 
 ## HTTP interface
 
-`src/app/api/[...path]/route.ts` serves the routes below in account mode. Demo operations stay local. Use `Authorization: Bearer <access token>` and optionally `X-Workspace: <uuid>`. JSON list endpoints take a zero-based `page` of 25 rows. An authenticated application session obtains the token from Supabase. No service-role key is sent to the browser.
+`src/app/api/[...path]/route.ts` serves the routes below in account mode. Demo operations stay local. The SDK proxies `/api/auth/*` to the configured Neon branch. Browser requests include the session cookie and optionally `X-Workspace: <uuid>`. Signed session data is cached for 60 seconds. The server checks membership on every account request and requires a matching Origin on writes. The scheduler alone uses a bearer secret. Workspace snapshots use `application/gzip` and the browser decodes them with `DecompressionStream` before parsing JSON. JSON list endpoints take a zero-based `page` of 25 rows.
 
 | Route under `/api`                                                                    | Operation                                                                  |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
