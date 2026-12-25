@@ -45,9 +45,12 @@ export function Campaigns({ id }: { id?: string }) {
           <p>
             {c.channel} · {c.objective} · {when(c.start, true)}
           </p>
-          <Message d={c} channel={c.channel} body={c.a} />
-          <Execution c={c} />
+          <div className="cols mt-4">
+            <Message d={c} channel={c.channel} body={c.a} />
+            {c.experiment && <Message d={c} channel={c.channel} body={c.b} />}
+          </div>
         </Panel>
+        <Execution c={c} />
       </>
     ) : (
       <p>Campaign not found</p>
@@ -189,9 +192,28 @@ export function Builder({ initial }: { initial?: Draft }) {
             ? "Edit draft"
             : "Create campaign"}
         </h1>
-        <Button variant="outline" onClick={store}>
-          Save draft
-        </Button>
+        <div className="row">
+          {initial && db.campaigns.some((c) => c.id === d.id) && (
+            <Button
+              variant="danger"
+              onClick={async () => {
+                if (
+                  confirm("Cancel this draft?") &&
+                  (await save("transition", {
+                    campaign: d.id,
+                    status: "Cancelled",
+                  }))
+                )
+                  router.push("/dashboard/campaigns");
+              }}
+            >
+              Cancel draft
+            </Button>
+          )}
+          <Button variant="outline" onClick={store}>
+            Save draft
+          </Button>
+        </div>
       </div>
       <div className="row">
         {steps.map((x, i) => (

@@ -98,3 +98,32 @@ test("mobile navigation and isolated reset", async ({ page }) => {
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
 });
+test("save a draft, schedule it, pause and cancel before dispatch", async ({
+  page,
+}) => {
+  page.on("dialog", (dialog) => dialog.accept());
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto("/dashboard/campaigns/new");
+  await page.getByLabel("Campaign name").fill("Scheduled reminder");
+  await button("Save draft").click();
+  await page.getByRole("link", { name: "Scheduled reminder" }).click();
+  await button("5. Schedule").click();
+  await page.getByLabel("Schedule simulation").fill("2026-07-01T14:00");
+  await button("Next").click();
+  await button("Approve and schedule").click();
+  await expect(
+    page.getByRole("heading", { name: "Scheduled", exact: true }),
+  ).toBeVisible();
+  await button("Pause").click();
+  await expect(button("Resume")).toBeVisible();
+  await button("Advance 24h").click();
+  await expect(page.getByText(/Virtual time · 01 Jul/)).toBeVisible();
+  await button("Cancel").click();
+  await expect(button("Archive")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Cancelled", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Sent", { exact: true })).toHaveCount(0);
+});

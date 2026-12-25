@@ -89,7 +89,9 @@ export function Customers({ id }: { id?: string }) {
         />
       </Panel>
       <Panel title="RFM analysis">
-        <p title={JSON.stringify(db.settings.thresholds)}>
+        <p
+          title={`Gain a recency point for each cutoff met or beaten in days: ${db.settings.thresholds[0].join(", ")}. Gain frequency and monetary points for reaching ${db.settings.thresholds[1].join(", ")} purchases and ${db.settings.thresholds[2].join(", ")} ${db.settings.currency} respectively.`}
+        >
           Recency in days, purchase frequency and net spend over{" "}
           {db.settings.rfm} days. Scores range from 1 to 5. Movement compares
           membership with 30 days ago.
@@ -101,7 +103,26 @@ export function Customers({ id }: { id?: string }) {
             list: people.filter((c) => c.stage === name),
           }))}
           columns={{
-            Stage: (r) => r.name,
+            Stage: (r) => (
+              <span
+                className="underline decoration-dotted underline-offset-4"
+                title={
+                  [
+                    "R, F and M are all at least 4.",
+                    "R ≥ 3 and F ≥ 4, outside Champions.",
+                    "R ≥ 3 and F = 3.",
+                    "R = 5 and F ≤ 2.",
+                    "R is 3 or 4 and F ≤ 2.",
+                    "R = 2 and F ≥ 3.",
+                    "R = 2 and F ≤ 2.",
+                    "R = 1 with a previous purchase.",
+                    "No completed orders.",
+                  ][r.i]
+                }
+              >
+                {r.name}
+              </span>
+            ),
             Customers: (r) => r.list.length,
             Movement: (r) =>
               r.list.length - people.filter((c) => c.prior === r.name).length,

@@ -59,7 +59,7 @@ export function Sidebar({
           </button>
         )}
       </div>
-      <Link className="shop" href="/dashboard/settings">
+      <Link className="shop" href="/dashboard/settings" onClick={close}>
         <span>
           <Store />
         </span>
@@ -79,7 +79,11 @@ export function Sidebar({
           </Link>
         </div>
       ))}
-      <Link className="nav border-t mt-3 pt-4" href="/dashboard/settings">
+      <Link
+        className="nav border-t mt-3 pt-4"
+        href="/dashboard/settings"
+        onClick={close}
+      >
         <b className="avatar">{profile.slice(0, 2).toUpperCase()}</b>
         {profile}
       </Link>

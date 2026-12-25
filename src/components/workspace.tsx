@@ -14,6 +14,8 @@ import { Campaigns } from "./campaigns";
 import { Segments } from "./segments";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { ZodError } from "zod";
+import { permitted } from "@/lib/permissions";
 import { auth } from "@/lib/auth";
 import { local, persist } from "@/lib/storage";
 import { apply } from "@/lib/actions";
@@ -104,6 +106,12 @@ export function Workspace({
   }
   const save = async (type: string, input?: unknown, message = "Saved") => {
     if (busy.current) return false;
+    if (!demo && !permitted(role, type, db.settings.approval)) {
+      notify(
+        "This action needs a different workspace role or administrator approval.",
+      );
+      return false;
+    }
     busy.current = true;
     try {
       if (demo) {
@@ -129,7 +137,11 @@ export function Workspace({
       notify(message);
       return true;
     } catch (e) {
-      notify(e instanceof Error ? e.message.slice(0, 300) : "Unable to save");
+      if (e instanceof ZodError) {
+        const first = e.issues[0];
+        notify(`${first.path.join(" · ") || "Input"}: ${first.message}`);
+      } else
+        notify(e instanceof Error ? e.message.slice(0, 300) : "Unable to save");
       return false;
     } finally {
       busy.current = false;
