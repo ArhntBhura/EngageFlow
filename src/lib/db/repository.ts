@@ -2,7 +2,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { sql, eq, getTableName, getTableColumns } from "drizzle-orm";
 import postgres from "postgres";
 import * as schema from "./schema";
-import { type Store, defaults, uid } from "../model";
+import { type Store, defaults, uid, day, net } from "../model";
+import { profiles, group } from "../customers";
+import { matches } from "../segments";
+import { attribute } from "../analytics";
 import { apply } from "../actions";
 import { processDue } from "../execution";
 import { permitted } from "../permissions";
@@ -121,6 +124,72 @@ async function writeRows(
   );
   if (updated.length !== rows.length)
     throw Error("Conflicting record identifier");
+  const workspace = state.workspace;
+  if (key === "customers") {
+    const values = rows.map((r) => ({
+      workspace,
+      customer: String(r.id),
+      data: { language: r.language, tags: r.tags },
+    }));
+    await tx
+      .insert(schema.preferences)
+      .values(values)
+      .onConflictDoUpdate({
+        target: schema.preferences.customer,
+        set: { data: sql`excluded.data` },
+      });
+    const suppressed = rows
+      .filter((r) => r.suppressed)
+      .map((r) => ({
+        workspace,
+        customer: String(r.id),
+        reason: "Workspace suppression",
+      }));
+    await tx.execute(
+      sql`delete from suppression_entries where workspace=${workspace} and customer in (select jsonb_array_elements_text(${JSON.stringify(rows.map((r) => r.id))}::jsonb)::uuid)`,
+    );
+    if (suppressed.length)
+      await tx.insert(schema.suppression).values(suppressed);
+  }
+  if (key === "consents") {
+    await tx
+      .insert(schema.activity)
+      .values(
+        rows.map((r) => ({
+          workspace,
+          customer: String(r.customer),
+          at: new Date(String(r.at)),
+          kind: `${r.channel} · ${r.allowed ? "Consent granted" : "Consent declined"}`,
+        })),
+      );
+  }
+  if (key === "events") {
+    const feedback = rows
+      .filter((r) => r.kind === "Unsubscribed")
+      .map((r) => ({
+        workspace,
+        customer: String(r.customer),
+        campaign: String(r.campaign),
+        kind: String(r.kind),
+        data: { at: r.at },
+      }));
+    if (feedback.length) await tx.insert(schema.feedback).values(feedback);
+  }
+  if (key === "enrollments") {
+    const entries = rows.flatMap((r) => {
+      const old = before.get(key + String(r.id));
+      const offset = old ? JSON.parse(old).log.length : 0;
+      return (r.log as string[])
+        .slice(offset)
+        .map((node) => ({
+          workspace,
+          enrollment: String(r.id),
+          node,
+          at: new Date(state.now),
+        }));
+    });
+    if (entries.length) await tx.insert(schema.executions).values(entries);
+  }
   if (key === "orders" || key === "carts") {
     const table = key === "orders" ? schema.orderItems : schema.cartItems;
     const items = rows
@@ -195,6 +264,97 @@ async function writeRows(
       });
     }
 }
+// Keep relational reporting snapshots consistent with the same rules used in the browser.
+async function project(tx: Tx, state: Store, type: string) {
+  const workspace = state.workspace;
+  if (type === "insight") {
+    await tx
+      .delete(schema.insights)
+      .where(eq(schema.insights.workspace, workspace));
+    await tx
+      .insert(schema.insights)
+      .values(
+        Object.entries(state.insights).map(([name, status]) => ({
+          workspace,
+          name,
+          status,
+        })),
+      );
+    return;
+  }
+  if (
+    ![
+      "seed",
+      "settings",
+      "segment",
+      "customer",
+      "launch",
+      "simulate",
+      "cron",
+      "enroll",
+    ].includes(type)
+  )
+    return;
+  const people = profiles(state);
+  const pairs = state.segments.flatMap((segment) =>
+    people
+      .filter((c) => matches(c, segment.rule, state))
+      .map((c) => ({ segment: segment.id, customer: c.id })),
+  );
+  await tx.execute(sql`
+    with wanted as (select * from jsonb_to_recordset(${JSON.stringify(pairs)}::jsonb) as x(customer uuid,segment uuid)),
+    removed as (delete from segment_memberships m where workspace=${workspace} and not exists
+      (select 1 from wanted w where w.customer=m.customer and w.segment=m.segment))
+    insert into segment_memberships(workspace,customer,segment)
+    select ${workspace},customer,segment from wanted w where not exists
+      (select 1 from segment_memberships m where m.workspace=${workspace} and w.customer=m.customer and w.segment=m.segment)`);
+  if (type === "customer" || type === "segment") return;
+  const clicks = attribute(state);
+  const credits = state.orders.flatMap((order) => {
+    const event = clicks.get(order.id);
+    return event
+      ? [
+          {
+            workspace,
+            order: order.id,
+            campaign: event.campaign,
+            event: event.id,
+            model: state.settings.model,
+            amount: net(order),
+          },
+        ]
+      : [];
+  });
+  await tx
+    .delete(schema.attribution)
+    .where(eq(schema.attribution.workspace, workspace));
+  if (credits.length) await tx.insert(schema.attribution).values(credits);
+  const orders = group(state.orders.filter((o) => !o.cancelled));
+  const tests = new Map(
+    state.campaigns.filter((c) => c.experiment).map((c) => [c.id, c]),
+  );
+  const outcomes = state.recipients.flatMap((r) => {
+    const c = tests.get(r.campaign);
+    return c
+      ? (orders.get(r.customer) ?? [])
+          .filter(
+            (o) =>
+              o.at >= r.at && o.at < r.at + c.window * day && o.at <= state.now,
+          )
+          .map((o) => ({
+            workspace,
+            experiment: c.id,
+            customer: r.customer,
+            order: o.id,
+            data: { net: net(o) },
+          }))
+      : [];
+  });
+  await tx
+    .delete(schema.outcomes)
+    .where(eq(schema.outcomes.workspace, workspace));
+  if (outcomes.length) await tx.insert(schema.outcomes).values(outcomes);
+}
 export async function initialize(
   db: Database,
   state: Store,
@@ -215,6 +375,7 @@ export async function initialize(
       .insert(schema.members)
       .values({ workspace: state.workspace, user, role: "OWNER" });
     for (const key of keys) await writeRows(tx, state, key, new Map());
+    await project(tx, state, "seed");
   });
 }
 export type Command = { type: string; input?: unknown; revision?: number };
@@ -259,6 +420,7 @@ export function workspace(
     }
     state.revision++;
     for (const key of keys) await writeRows(tx, state, key, before);
+    await project(tx, state, type);
     await tx
       .update(schema.workspaces)
       .set({
@@ -273,7 +435,12 @@ export function workspace(
 }
 export async function cron(db: Database) {
   const due = await db.execute<{ workspace: string }>(
-    sql`select distinct workspace from scheduled_jobs where (status='Pending' and due<=now()) or (status='Claimed' and claim<now()-interval '15 minutes') limit 1`,
+    sql`select j.workspace from scheduled_jobs j join workspaces w on w.id=j.workspace
+        left join campaigns c on j.campaign=c.id left join workflows f on j.workflow=f.id
+        where ((j.status='Pending' and j.due<=now()) or (j.status='Claimed' and j.claim<now()-interval '15 minutes'))
+        and (c.status in ('Running','Scheduled') or f.active)
+        and not coalesce((w.data->>'paused')::boolean,false)
+        order by w.updated_at,j.due limit 1`,
   );
   if (due[0]) await workspace(db, due[0].workspace, null, { type: "cron" });
   return { workspaces: due.length };
