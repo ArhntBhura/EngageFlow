@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { channels, type Settings as Options } from "@/lib/model";
 import { tones, languages } from "@/lib/templates";
-import { auth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
 import { useWorkspace } from "./context";
 import { Panel, Action, Select } from "./ui/common";
 import { Button } from "./ui/button";
@@ -54,7 +54,7 @@ export function Settings() {
       <Panel title="Workspace & providers">
         <div className="stack">
           <p>
-            {demo ? "Demo · IndexedDB" : "PostgreSQL · Supabase Auth"} ·{" "}
+            {demo ? "Demo · IndexedDB" : "Neon PostgreSQL · Neon Auth"} ·{" "}
             {groq ? "Groq configured" : "Mock AI"} · Simulated messaging only
           </p>
           {demo ? (
@@ -80,7 +80,13 @@ export function Settings() {
               <Button
                 variant="outline"
                 onClick={async () => {
-                  await auth().auth.signOut();
+                  try {
+                    const result = await authClient.signOut();
+                    if (result.error) throw result.error;
+                  } catch {
+                    notify("Sign out failed. Please retry.");
+                    return;
+                  }
                   sessionStorage.removeItem("workspace");
                   router.push("/login");
                 }}

@@ -127,3 +127,12 @@ test("save a draft, schedule it, pause and cancel before dispatch", async ({
   ).toBeVisible();
   await expect(page.getByText("Sent", { exact: true })).toHaveCount(0);
 });
+test("demo server keeps auth and account APIs offline", async ({
+  request,
+  page,
+}) => {
+  expect((await request.get("/api/auth/get-session")).status()).toBe(503);
+  expect((await request.get("/api/workspace")).status()).toBe(403);
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+});

@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
 import { Panel, Action, Logo } from "./ui/common";
 import { Button } from "./ui/button";
 export function Login({
@@ -19,7 +19,7 @@ export function Login({
       register,
       handleSubmit,
       formState: { isSubmitting },
-    } = useForm<{ email: string; password: string }>(),
+    } = useForm<{ name: string; email: string; password: string }>(),
     title = signup ? "Create account" : "Sign in";
   return (
     <main className="max-w-md mx-auto stack py-20 px-5">
@@ -29,12 +29,17 @@ export function Login({
           className="stack"
           onSubmit={handleSubmit(async (input) => {
             try {
-              const client = auth().auth,
-                result = signup
-                  ? await client.signUp(input)
-                  : await client.signInWithPassword(input);
-              if (result.error) throw result.error;
-              if (!result.data.session)
+              const { email, password } = input;
+              const result = signup
+                ? await authClient.signUp.email({
+                    name: input.name.trim(),
+                    email,
+                    password,
+                  })
+                : await authClient.signIn.email({ email, password });
+              if (result.error)
+                return show(result.error.message || "Authentication failed");
+              if (signup && !(await authClient.getSession()).data)
                 return show(
                   "Check your email to verify your account. Workspace membership is managed by an administrator.",
                 );
@@ -46,6 +51,12 @@ export function Login({
             }
           })}
         >
+          {signup && (
+            <label>
+              Name
+              <input required autoComplete="name" {...register("name")} />
+            </label>
+          )}
           <label>
             Email
             <input type="email" required {...register("email")} />
@@ -61,8 +72,8 @@ export function Login({
           </label>
           {!enabled && (
             <p>
-              Account access requires a configured Supabase workspace. Explore
-              the local demo without credentials.
+              Account access requires Neon Auth and a PostgreSQL workspace.
+              Explore the local demo without credentials.
             </p>
           )}
           {message && <p role="status">{message}</p>}

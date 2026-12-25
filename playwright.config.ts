@@ -9,7 +9,8 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev --webpack -p 3210",
     url: "http://localhost:3210",
-    reuseExistingServer: !process.env.CI,
+    env: { DATA_MODE: "demo", AI_PROVIDER: "mock", SCHEDULER_MODE: "manual" },
+    reuseExistingServer: false,
     timeout: 120000,
   },
 });

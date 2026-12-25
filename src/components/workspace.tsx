@@ -16,7 +16,6 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { ZodError } from "zod";
 import { permitted } from "@/lib/permissions";
-import { auth } from "@/lib/auth";
 import { local, persist } from "@/lib/storage";
 import { apply } from "@/lib/actions";
 import { profiles } from "@/lib/customers";
@@ -26,12 +25,9 @@ import { Shell, nav } from "./shell";
 import { Customers } from "./customers";
 import { Action } from "./ui/common";
 async function request(url: string, body?: unknown) {
-  const token = (await auth().auth.getSession()).data.session?.access_token;
-  if (!token) throw Error("Sign in to open your workspace");
   const res = await fetch("/api/" + url, {
     method: body ? "POST" : "GET",
     headers: {
-      Authorization: "Bearer " + token,
       "Content-type": "application/json",
       "X-Workspace": sessionStorage.getItem("workspace") ?? "",
     },

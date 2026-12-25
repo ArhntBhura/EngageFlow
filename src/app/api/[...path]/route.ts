@@ -4,7 +4,7 @@ import { and, eq, ilike, asc } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { config } from "@/lib/config";
-import { auth } from "@/lib/auth";
+import { auth } from "@/lib/auth-server";
 import {
   connect,
   workspace,
@@ -90,11 +90,14 @@ async function handle(
         return error("Unauthorized", 401);
       return Response.json(await cron(db));
     }
-    if (!token?.startsWith("Bearer ")) return error("Sign in required", 401);
-    const {
-      data: { user },
-    } = await auth().auth.getUser(token.slice(7));
-    if (!user) return error("Invalid session", 401);
+    if (!get && req.headers.get("origin") !== req.nextUrl.origin)
+      return error("Same-origin request required", 403);
+    const provider = auth();
+    if (!provider) return error("Neon Auth unavailable", 503);
+    const { data: session } = await provider.getSession();
+    const user = session?.user;
+    if (!user || !z.uuid().safeParse(user.id).success)
+      return error("Sign in required", 401);
     const rows = await db
       .select({
         role: members.role,
