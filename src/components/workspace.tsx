@@ -43,10 +43,12 @@ export function Workspace({
   children,
   postgres,
   seed,
+  settings,
 }: {
   children: React.ReactNode;
   postgres: boolean;
   seed: number;
+  settings: Store["settings"];
 }) {
   const [db, update] = useState<Store>(),
     [demo, setDemo] = useState(true),
@@ -64,7 +66,7 @@ export function Workspace({
         sessionStorage.setItem("demo", "1");
       const browser = !postgres || !!sessionStorage.getItem("demo");
       const result = browser
-        ? { db: await local(seed), role: "OWNER" }
+        ? { db: await local(seed, settings), role: "OWNER" }
         : await request("workspace");
       if (active) {
         setDemo(browser);
@@ -77,7 +79,7 @@ export function Workspace({
     return () => {
       active = false;
     };
-  }, [postgres, seed]);
+  }, [postgres, seed, settings]);
   const people = useMemo(() => (db ? profiles(db) : []), [db]);
   if (error)
     return (
@@ -107,7 +109,7 @@ export function Workspace({
       if (demo) {
         const next =
           type === "reset"
-            ? (await import("@/lib/seed")).seed(seed)
+            ? { ...(await import("@/lib/seed")).seed(seed), settings }
             : structuredClone(db);
         if (type !== "reset") apply(next, type, input);
         next.revision = db.revision + 1;
@@ -115,8 +117,14 @@ export function Workspace({
         update(next);
       } else
         update(
-          (await request("workspace", { type, input, revision: db.revision }))
-            .db,
+          (
+            await request("workspace", {
+              type,
+              input,
+              revision: db.revision,
+              confirm: type === "launch",
+            })
+          ).db,
         );
       notify(message);
       return true;

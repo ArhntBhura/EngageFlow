@@ -157,6 +157,12 @@ async function handle(
     }
     let cmd: Command | undefined;
     if (!get) {
+      if (
+        resource === "workspace" &&
+        body.type === "launch" &&
+        body.confirm !== true
+      )
+        return error("Confirmation required");
       if (resource === "workspace")
         cmd = z
           .object({
