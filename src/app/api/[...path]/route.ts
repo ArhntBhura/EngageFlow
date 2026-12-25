@@ -23,13 +23,14 @@ import { experiment, outcomes } from "@/lib/experiments";
 import { check } from "@/lib/journeys";
 const error = (message: string, status = 400) =>
   Response.json({ error: message }, { status });
-function response(data: unknown) {
+// Workspace snapshots can exceed the function response limit. Send an explicit
+// gzip payload so hosting layers cannot strip a Content-Encoding header.
+function workspaceResponse(data: unknown) {
   const bytes = gzipSync(JSON.stringify(data));
   return new Response(new Uint8Array(bytes), {
     headers: {
-      "Content-Type": "application/json",
-      "Content-Encoding": "gzip",
-      "Cache-Control": "private, no-store",
+      "Content-Type": "application/gzip",
+      "Cache-Control": "private, no-store, no-transform",
     },
   });
 }
@@ -244,10 +245,12 @@ async function handle(
     }
     const state = await workspace(db, w, user.id, cmd);
     if (resource === "workspace")
-      return response({ db: state, role: member.role, groq });
+      return workspaceResponse({ db: state, role: member.role, groq });
     return cmd
       ? Response.json({ revision: state.revision })
-      : response(read(state, resource, key, page));
+      : Response.json(read(state, resource, key, page), {
+          headers: { "Cache-Control": "private, no-store" },
+        });
   } catch (e) {
     if (e instanceof z.ZodError) return error("Invalid request data");
     if (

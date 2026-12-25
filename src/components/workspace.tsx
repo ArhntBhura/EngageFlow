@@ -33,7 +33,12 @@ async function request(url: string, body?: unknown) {
     },
     body: JSON.stringify(body),
   });
-  const result = await res.json();
+  const result =
+    res.body && res.headers.get("content-type") === "application/gzip"
+      ? await new Response(
+          res.body.pipeThrough(new DecompressionStream("gzip")),
+        ).json()
+      : await res.json();
   if (!res.ok) throw Error(result.error);
   return result;
 }
